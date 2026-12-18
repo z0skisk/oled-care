@@ -45,6 +45,10 @@
   "action_darken": { "message": "Darken" },
   "action_invert": { "message": "Invert" },
   "action_hide": { "message": "Hide" },
+  "action_move": { "message": "Move" },
+  "picker_move_hint": { "message": "Drag anywhere · Arrows (Shift 10px) · Enter save · Esc cancel" },
+  "picker_save": { "message": "Save" },
+  "picker_reset_pos": { "message": "Reset" },
   "remove": { "message": "Remove" },
   "reset_item": { "message": "Reset to default" },
   "reset_site": { "message": "Reset this site" },
@@ -99,5 +103,14 @@
   "lang_en": { "message": "English" },
   "lang_vi": { "message": "Tiếng Việt" },
   "section_general": { "message": "General" },
-  "section_backup": { "message": "Backup" }
+  "section_backup": { "message": "Backup" },
+  "scrollbar": { "message": "Scrollbar" },
+  "sb_native": { "message": "Native" },
+  "sb_native_desc": { "message": "Keep site/browser scrollbar" },
+  "sb_dark": { "message": "Dark" },
+  "sb_dark_desc": { "message": "True-black OLED scrollbar" },
+  "sb_thin": { "message": "Thin" },
+  "sb_thin_desc": { "message": "Thin OLED scrollbar" },
+  "sb_hidden": { "message": "Hide" },
+  "sb_hidden_desc": { "message": "Hide scrollbar (still scrollable)" }
 }
