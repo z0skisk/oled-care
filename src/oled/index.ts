@@ -1,4 +1,5 @@
 import {SETTINGS_KEY} from '../shared/defaults';
+import {setUiLanguage} from '../shared/i18n';
 import {isSiteEnabled, normalizeSettings} from '../shared/scope';
 import {getValue, isContextValid, onValueChange} from '../shared/storage';
 import {BG_MESSAGE, OLED_MESSAGE} from '../shared/types';
@@ -28,6 +29,7 @@ function bootstrap(): void {
 
   const applySettings = (raw: unknown) => {
     const settings = normalizeSettings(raw);
+    setUiLanguage(settings.language);
     controller.setEnabled(isSiteEnabled(settings, host));
   };
 

@@ -2,6 +2,8 @@ export type DarkModeStyle = 'oled' | 'default';
 
 export type SiteMode = 'auto' | 'full' | 'deepen' | 'invert';
 
+export type UiLanguage = 'auto' | 'en' | 'vi';
+
 export interface ScheduleConfig {
   enabled: boolean;
   start: string;
@@ -19,6 +21,7 @@ export interface ThemeConfig {
 export interface ExtensionSettings {
   enabled: boolean;
   enableByDefault: boolean;
+  language: UiLanguage;
   disabledSites: string[];
   enabledSites: string[];
   siteModes: Record<string, SiteMode>;

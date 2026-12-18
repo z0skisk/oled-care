@@ -22,6 +22,7 @@ export const THEME_STEP = 5;
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   enabled: true,
   enableByDefault: true,
+  language: 'auto',
   disabledSites: [],
   enabledSites: [],
   siteModes: {},
