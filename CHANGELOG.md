@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.0
+
+### Highlights
+- **Drag-to-move elements with magnetic edge snapping**: Added `Move` (`Di chuyển`) inside Pick element (`Alt+Shift+W`) — drag any floating button, HUD, or widget with live `translate` preview, 8px magnetic snapping + cyan alignment guides to screen edges and nearby elements (hold `Alt` to bypass), and 1px/10px arrow-key nudging. Can be stacked with `Darken`/`Invert` and removed with one click.
+- **Independent Scrollbar control (`Native / Dark / Thin / Hide`)**: Decoupled scrollbar styling from OLED mode with per-site or global scope and instant Chromium hot-reload without refreshing the page.
+- **Cleaner 2-tab UI (`Theme` | `Tools`)**: Split the main panel into full-width `Theme` (Page engine, Theme, Scrollbar, Tone, Media) and `Tools` (3 dedicated tool cards with shortcuts & usage guides, Lights off darkness slider, and Saved rules).
+
 ## v1.2.1
 
 - **Top-level per-site mode selector**: Moved `Auto / Full / Deepen / Invert` directly below the site scope bar on the main panel for instant 1-click switching on half-dark sites and canvas apps, keeping `Settings (⚙)` focused strictly on global preferences (`Language`, `Auto-enable`, `Schedule`, `Backup`).
