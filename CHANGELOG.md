@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.1
+
+- **Top-level per-site mode selector**: Moved `Auto / Full / Deepen / Invert` directly below the site scope bar on the main panel for instant 1-click switching on half-dark sites and canvas apps, keeping `Settings (⚙)` focused strictly on global preferences (`Language`, `Auto-enable`, `Schedule`, `Backup`).
+
 ## v1.2.0
 
 ### Highlights

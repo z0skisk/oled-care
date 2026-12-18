@@ -1,6 +1,6 @@
 {
   "name": "oled-care",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Standalone OLED dark mode and screen care extension",
   "type": "module",
   "private": true,

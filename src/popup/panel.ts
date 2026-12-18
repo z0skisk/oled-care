@@ -478,39 +478,6 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       }
       nodes.push(header);
 
-      // Per-site mode override (Auto / Full / Deepen / Invert)
-      if (host) {
-        const currentMode = getSiteMode(settings, host);
-        const modeBar = el('div', 'mode-bar');
-        const modes: Array<{id: SiteMode; label: string; title: string}> = [
-          {id: 'auto', label: t('site_mode_auto', 'Auto'), title: t('site_mode_auto_desc', 'Automatic light/dark handling')},
-          {id: 'full', label: t('site_mode_full', 'Full'), title: t('site_mode_full_desc', 'Force full dynamic recolor')},
-          {id: 'deepen', label: t('site_mode_deepen', 'Deepen'), title: t('site_mode_deepen_desc', 'Only deepen dark greys to #000')},
-          {id: 'invert', label: t('site_mode_invert', 'Invert'), title: t('invert_page_desc', 'Fast invert for canvas apps')},
-        ];
-        for (const m of modes) {
-          const btn = el(
-            'button',
-            m.id === currentMode ? 'mode-bar__btn is-active' : 'mode-bar__btn',
-            m.label,
-          );
-          btn.title = m.title;
-          btn.disabled = !decision.siteEnabled;
-          btn.addEventListener('click', () => {
-            void mutateSettings((s) => setSiteMode(s, host, m.id));
-          });
-          modeBar.append(btn);
-        }
-        nodes.push(
-          section(
-            `${t('this_site', 'This site')} · ${host}`,
-            withResetRow(modeBar, currentMode !== 'auto', () => {
-              void mutateSettings((s) => setSiteMode(s, host, 'auto'));
-            }),
-          ),
-        );
-      }
-
       // General settings: Language, Auto-enable, Schedule
       const langBar = el('div', 'lang-bar');
       const langs: Array<{id: UiLanguage; label: string}> = [
@@ -805,6 +772,34 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       },
     });
     siteGroup.append(siteBtn, scopeSwitch);
+    if (host) {
+      const currentMode = getSiteMode(settings, host);
+      const modeBar = el('div', 'mode-bar');
+      const modes: Array<{id: SiteMode; label: string; title: string}> = [
+        {id: 'auto', label: t('site_mode_auto', 'Auto'), title: t('site_mode_auto_desc', 'Automatic light/dark handling')},
+        {id: 'full', label: t('site_mode_full', 'Full'), title: t('site_mode_full_desc', 'Stronger full recolor (fixes leftover white boxes)')},
+        {id: 'deepen', label: t('site_mode_deepen', 'Deepen'), title: t('site_mode_deepen_desc', 'Only deepen dark greys to #000')},
+        {id: 'invert', label: t('site_mode_invert', 'Invert'), title: t('invert_page_desc', 'Fast invert for canvas apps')},
+      ];
+      for (const m of modes) {
+        const btn = el(
+          'button',
+          m.id === currentMode ? 'mode-bar__btn is-active' : 'mode-bar__btn',
+          m.label,
+        );
+        btn.title = m.title;
+        btn.disabled = !decision.siteEnabled;
+        btn.addEventListener('click', () => {
+          void mutateSettings((s) => setSiteMode(s, host, m.id));
+        });
+        modeBar.append(btn);
+      }
+      siteGroup.append(
+        withResetRow(modeBar, currentMode !== 'auto', () => {
+          void mutateSettings((s) => setSiteMode(s, host, 'auto'));
+        }),
+      );
+    }
     if (ui.popup!.profile.length > 0) {
       siteGroup.append(
         el('div', 'hint', `${t('site_profile', 'Built-in profile')}: ${ui.popup!.profile.join(' · ')}`),
