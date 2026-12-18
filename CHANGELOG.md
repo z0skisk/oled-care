@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.1
+
+- **Preserve chromatic dark glows on already-dark sites**: Refined `darkSite` background detection to separate neutral greys (`chroma < 0.04`) and cool slate/navy bases (`hue 190°–250°`, `chroma < 0.12`) from chromatic dark accents (green, purple, crimson, amber), keeping colored dark effects such as GitHub's green Copilot banner glow intact while still snapping dark grey/slate backgrounds to `#000000`.
+
 ## v1.1.0
 
 ### Highlights
