@@ -1,4 +1,4 @@
-# Privacy Policy — OLED care
+# Privacy Policy (OLED care)
 
 **Last updated:** December 2026
 
@@ -15,7 +15,7 @@ OLED care is an open-source browser extension that runs 100% locally on your dev
 
 ## Local Storage
 
-All preferences — including per-site modes, color/tone settings, schedule hours, element rules, cover box positions, and language choice — are saved exclusively in your browser's local extension storage (`chrome.storage.local`).
+All preferences (per-site modes, color/tone settings, schedule hours, element rules, cover box positions, and language choice) are saved exclusively in your browser's local extension storage (`chrome.storage.local`).
 
 If you use the optional **Export / Import** backup feature, settings are exported to a JSON file directly on your computer and never uploaded anywhere.
 
