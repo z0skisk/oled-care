@@ -1,4 +1,5 @@
 import {SETTINGS_KEY} from '../shared/defaults';
+import {msUntilScheduleFlip} from '../shared/schedule';
 import {
   isSiteEnabled,
   resolveSiteDecision,
@@ -177,7 +178,13 @@ async function handleGetPopupState(
     return {
       settings,
       host: null,
-      decision: {siteEnabled: false, applyEngine: false, invertPage: false, runDetector: false},
+      decision: {
+        siteEnabled: false,
+        applyEngine: false,
+        invertPage: false,
+        runDetector: false,
+        siteMode: 'auto',
+      },
       detectedDark: false,
       profile: [],
     };
@@ -332,12 +339,34 @@ chrome.commands.onCommand.addListener((command) => {
   void executeCommand(command);
 });
 
+const SCHEDULE_ALARM = 'oledcare:schedule';
+
+async function syncScheduleAlarm(): Promise<void> {
+  if (!chrome.alarms) {
+    return;
+  }
+  await chrome.alarms.clear(SCHEDULE_ALARM).catch(() => undefined);
+  const settings = await loadSettings();
+  const ms = msUntilScheduleFlip(settings.schedule);
+  if (ms != null) {
+    chrome.alarms.create(SCHEDULE_ALARM, {when: Date.now() + ms});
+  }
+}
+
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm.name === SCHEDULE_ALARM) {
+    void syncScheduleAlarm();
+    scheduleRefresh();
+  }
+});
+
 // Single place that pushes settings changes to tabs and icons
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !(SETTINGS_KEY in changes)) {
     return;
   }
   onStoredSettingsChanged(changes[SETTINGS_KEY].newValue);
+  void syncScheduleAlarm();
   scheduleRefresh();
 });
 
@@ -355,4 +384,5 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 ensureConfigsLoaded().catch(() => undefined);
+void syncScheduleAlarm();
 chrome.tabs.query({}).then((tabs) => tabs.forEach((tab) => void updateIcon(tab)), () => undefined);

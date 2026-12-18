@@ -24,18 +24,20 @@ import {
 } from '../shared/defaults';
 import {buildBackupPayload, parseBackupPayload} from '../shared/backup';
 import {t} from '../shared/i18n';
+import {DEFAULT_SCHEDULE} from '../shared/schedule';
 import {
   ceilingStrengthToPercent,
   clampLevel,
   defaultBgForStyle,
   effectiveBgColor,
+  getSiteMode,
   normalizeSettings,
   percentToCeilingStrength,
   resetThemeField,
   resetThemeScope,
   resolveLevel,
   resolveThemeForHost,
-  setSiteInverted,
+  setSiteMode,
 } from '../shared/scope';
 import {
   elementRulesKey,
@@ -55,6 +57,7 @@ import type {
   LogoCoverSettings,
   OledChannel,
   PopupState,
+  SiteMode,
   ThemeConfig,
 } from '../shared/types';
 import {BG_MESSAGE} from '../shared/types';
@@ -169,7 +172,7 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     if (siteTheme && Object.keys(siteTheme).length > 0) {
       return true;
     }
-    if (settings.invertedSites.includes(host)) {
+    if (getSiteMode(settings, host) !== 'auto') {
       return true;
     }
     return Object.values(CHANNELS).some(
@@ -184,6 +187,9 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     }
     if (
       settings.enableByDefault !== DEFAULT_SETTINGS.enableByDefault ||
+      settings.schedule.enabled !== DEFAULT_SCHEDULE.enabled ||
+      settings.schedule.start !== DEFAULT_SCHEDULE.start ||
+      settings.schedule.end !== DEFAULT_SCHEDULE.end ||
       settings.theme.style !== DEFAULT_THEME.style ||
       settings.theme.brightness !== DEFAULT_THEME.brightness ||
       settings.theme.contrast !== DEFAULT_THEME.contrast ||
@@ -379,7 +385,7 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       const keys = Object.values(CHANNELS).map((ch) => siteChannelKey(ch, host));
       keys.forEach((k) => delete ui.stored[k]);
       await removeValues(keys);
-      await mutateSettings((s) => setSiteInverted(resetThemeScope(s, 'site', host), host, false));
+      await mutateSettings((s) => setSiteMode(resetThemeScope(s, 'site', host), host, 'auto'));
       return;
     }
 
@@ -390,7 +396,10 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     ];
     keys.forEach((k) => delete ui.stored[k]);
     await removeValues(keys);
-    await mutateSettings((s) => resetThemeScope(s, 'all', null));
+    await mutateSettings((s) => ({
+      ...resetThemeScope(s, 'all', null),
+      schedule: {...DEFAULT_SCHEDULE},
+    }));
   }
 
   function getRules(): ElementRule[] {
@@ -771,23 +780,27 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     );
     const toolNodes: HTMLElement[] = [actionRow];
     if (host) {
-      const inverted = settings.invertedSites.includes(host);
+      const currentMode = getSiteMode(settings, host);
+      const modeBar = el('div', 'mode-bar');
+      const modes: Array<{id: SiteMode; label: string; title: string}> = [
+        {id: 'auto', label: t('site_mode_auto', 'Auto'), title: t('site_mode_auto_desc', 'Automatic light/dark handling')},
+        {id: 'full', label: t('site_mode_full', 'Full'), title: t('site_mode_full_desc', 'Force full dynamic recolor')},
+        {id: 'deepen', label: t('site_mode_deepen', 'Deepen'), title: t('site_mode_deepen_desc', 'Only deepen dark greys to #000')},
+        {id: 'invert', label: t('site_mode_invert', 'Invert'), title: t('invert_page_desc', 'Fast invert for canvas apps')},
+      ];
+      for (const m of modes) {
+        const btn = el('button', m.id === currentMode ? 'mode-bar__btn is-active' : 'mode-bar__btn', m.label);
+        btn.title = m.title;
+        btn.disabled = !decision.siteEnabled;
+        btn.addEventListener('click', () => {
+          void mutateSettings((s) => setSiteMode(s, host, m.id));
+        });
+        modeBar.append(btn);
+      }
       toolNodes.push(
-        withResetRow(
-          checkboxControl({
-            label: t('invert_page', 'Invert page (canvas)'),
-            title: t('invert_page_desc', 'Fast invert mode for canvas apps (Docs, Figma, PDFs)'),
-            checked: inverted,
-            disabled: !decision.siteEnabled,
-            onChange: (checked) => {
-              void mutateSettings((s) => setSiteInverted(s, host, checked));
-            },
-          }),
-          inverted,
-          () => {
-            void mutateSettings((s) => setSiteInverted(s, host, false));
-          },
-        ),
+        withResetRow(modeBar, currentMode !== 'auto', () => {
+          void mutateSettings((s) => setSiteMode(s, host, 'auto'));
+        }),
       );
     }
     nodes.push(section(t('section_tools', 'Tools'), ...toolNodes));
@@ -876,6 +889,58 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
         },
       ),
     );
+    const scheduleChanged =
+      settings.schedule.enabled !== DEFAULT_SCHEDULE.enabled ||
+      settings.schedule.start !== DEFAULT_SCHEDULE.start ||
+      settings.schedule.end !== DEFAULT_SCHEDULE.end;
+    footer.append(
+      withResetRow(
+        checkboxControl({
+          label: t('schedule_label', 'Schedule'),
+          title: t('schedule_desc', 'Only run during the selected hours'),
+          checked: settings.schedule.enabled,
+          onChange: (checked) => {
+            void mutateSettings((s) => ({
+              ...s,
+              schedule: {...s.schedule, enabled: checked},
+            }));
+          },
+        }),
+        scheduleChanged,
+        () => {
+          void mutateSettings((s) => ({...s, schedule: {...DEFAULT_SCHEDULE}}));
+        },
+      ),
+    );
+    if (settings.schedule.enabled) {
+      const schedRow = el('div', 'schedule-row');
+      const startInput = document.createElement('input');
+      startInput.type = 'time';
+      startInput.className = 'schedule-time';
+      startInput.value = settings.schedule.start;
+      startInput.addEventListener('change', () => {
+        if (startInput.value) {
+          void mutateSettings((s) => ({
+            ...s,
+            schedule: {...s.schedule, start: startInput.value},
+          }));
+        }
+      });
+      const endInput = document.createElement('input');
+      endInput.type = 'time';
+      endInput.className = 'schedule-time';
+      endInput.value = settings.schedule.end;
+      endInput.addEventListener('change', () => {
+        if (endInput.value) {
+          void mutateSettings((s) => ({
+            ...s,
+            schedule: {...s.schedule, end: endInput.value},
+          }));
+        }
+      });
+      schedRow.append(startInput, el('span', 'hint', '→'), endInput);
+      footer.append(schedRow);
+    }
     const footerBtn = el(
       'button',
       'footer-reset',

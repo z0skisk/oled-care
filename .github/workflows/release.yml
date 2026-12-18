@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Read package version
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check if release exists
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Typecheck
+        if: steps.check.outputs.exists == 'false'
+        run: npm run typecheck
+
+      - name: Build and package zips
+        if: steps.check.outputs.exists == 'false'
+        run: npm run package
+
+      - name: Extract release notes from CHANGELOG.md
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          node -e '
+            const fs = require("fs");
+            const tag = process.argv[1];
+            let notes = "";
+            if (fs.existsSync("CHANGELOG.md")) {
+              const sections = fs.readFileSync("CHANGELOG.md", "utf8").split(/^## /m);
+              const match = sections.find((s) => s.startsWith(tag + "\n") || s.startsWith(tag + "\r\n"));
+              if (match) notes = match.slice(match.indexOf("\n") + 1).trim();
+            }
+            fs.writeFileSync("release-notes.md", notes);
+          ' "${{ steps.meta.outputs.tag }}"
+
+      - name: Create GitHub Release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          CHROME_ZIP="dist/oled-care-${TAG}-chrome.zip"
+          FIREFOX_ZIP="dist/oled-care-${TAG}-firefox.zip"
+          if [ -s release-notes.md ]; then
+            gh release create "$TAG" "$CHROME_ZIP" "$FIREFOX_ZIP" \
+              --title "OLED care ${TAG}" \
+              --notes-file release-notes.md
+          else
+            gh release create "$TAG" "$CHROME_ZIP" "$FIREFOX_ZIP" \
+              --title "OLED care ${TAG}" \
+              --generate-notes
+          fi

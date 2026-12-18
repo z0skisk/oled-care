@@ -1,3 +1,4 @@
+import {DEFAULT_SCHEDULE} from './schedule';
 import type {ExtensionSettings, OledChannel, ThemeConfig} from './types';
 
 export const SETTINGS_KEY = 'oledcare:settings';
@@ -23,7 +24,8 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   enableByDefault: true,
   disabledSites: [],
   enabledSites: [],
-  invertedSites: [],
+  siteModes: {},
+  schedule: {...DEFAULT_SCHEDULE},
   theme: {...DEFAULT_THEME},
   siteThemes: {},
 };

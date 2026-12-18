@@ -1,0 +1,20 @@
+# Changelog
+
+## v1.1.0
+
+### Highlights
+- **Per-site treatment modes (`Auto` / `Full` / `Deepen` / `Invert`)**: Override automatic light/dark detection per site, force gentle black-deepening only, or switch `<canvas>` apps (Google Docs, Excalidraw, PDFs) to fast invert mode.
+- **True-black deepening for slate & navy dark sites**: Switched already-dark background detection from HSL saturation to RGB chroma so GitHub (`#0d1117`), X (`#15202b`), Steam (`#1b2838`), Tailwind (`#0f172a`), ChatGPT (`#212121`), Discord (`#1e1f22`), and Facebook (`#242526`) snap cleanly to `#000000` while preserving card elevation and brand accents.
+- **Clean OLED borders**: Fixed black borders (`#000000`) inverting into bright grey/brown wireframe boxes on buttons and video players; softened light-page borders to subtle pure-neutral hairlines on `#000000`.
+- **Product photo & pale-tint fixes**: Automatically resets `mix-blend-mode: multiply/darken` on darkened light pages so e-commerce product images stay visible, and keeps pale pastel tints from becoming loud saturated dark blocks.
+- **Schedule automation**: Activate OLED care only during chosen hours (supports midnight wrap, e.g. `20:00 → 07:00`) using `chrome.alarms`.
+- **Export / Import settings**: Backup and restore all settings, per-site rules, and cover boxes as JSON directly from the panel.
+- **Safety & reliability**:
+  - Excluded CAPTCHA / verification iframes (Cloudflare Turnstile, hCaptcha, reCAPTCHA, Arkose, PerimeterX, GeeTest, AWS WAF, etc.).
+  - Protected `figma.com` native colors by default (can still be enabled per site).
+  - Improved late dark-theme hydration detection and anti-white-flash on Light-mode OSes.
+  - Bounded color & image caches to prevent memory growth in long-lived tabs.
+
+## v1.0.0
+
+- Initial standalone OLED care release for Chromium (MV3) and Firefox (MV3) with Dynamic Theme Engine, 4-channel OLED tone tuning, Lights off cinema, Pick element + `#000` / EyeDropper probe, Logo cover boxes, and Floating panel.

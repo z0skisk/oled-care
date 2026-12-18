@@ -80,6 +80,9 @@ export function getModifiableCSSDeclaration(
         modifier = getVariableDependantModifier(variablesStore, property, value, rule);
     } else if (property === 'color-scheme') {
         modifier = getColorSchemeModifier();
+    } else if (property === 'mix-blend-mode' && (value === 'multiply' || value === 'darken')) {
+        // Product photos blended onto a white page with multiply/darken turn solid black on OLED #000
+        modifier = (theme) => (theme.mode === 1 && !theme.darkSite ? 'normal' : value);
     } else if (property === 'scrollbar-color') {
         modifier = getScrollbarColorModifier(value);
     } else if (
@@ -550,6 +553,9 @@ export function getBgImageModifier(
                         } else {
                             awaitingForImageLoading.set(url, []);
                             imageDetails = await getImageDetails(url);
+                            if (imageDetailsCache.size >= 512) {
+                                imageDetailsCache.clear();
+                            }
                             imageDetailsCache.set(url, imageDetails);
                             if (!url.startsWith('data:')) {
                                 const parsedURL = new URL(url);

@@ -1,5 +1,13 @@
 export type DarkModeStyle = 'oled' | 'default';
 
+export type SiteMode = 'auto' | 'full' | 'deepen' | 'invert';
+
+export interface ScheduleConfig {
+  enabled: boolean;
+  start: string;
+  end: string;
+}
+
 export interface ThemeConfig {
   style: DarkModeStyle;
   brightness: number;
@@ -13,7 +21,8 @@ export interface ExtensionSettings {
   enableByDefault: boolean;
   disabledSites: string[];
   enabledSites: string[];
-  invertedSites: string[];
+  siteModes: Record<string, SiteMode>;
+  schedule: ScheduleConfig;
   theme: ThemeConfig;
   siteThemes: Record<string, Partial<ThemeConfig>>;
 }
@@ -32,6 +41,7 @@ export interface SiteDecision {
   applyEngine: boolean;
   runDetector: boolean;
   invertPage: boolean;
+  siteMode: SiteMode;
 }
 
 export type ElementAction = 'darken' | 'invert' | 'hide';
