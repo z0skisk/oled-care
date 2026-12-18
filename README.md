@@ -64,6 +64,7 @@ npm run package    # builds and creates release zips in dist/
 - Dynamic Theme Engine (`src/engine/`) and site configuration files (`assets/config/dark-sites.config`, `dynamic-theme-fixes.config`, `detector-hints.config`) are adapted from [Dark Reader](https://github.com/darkreader/darkreader) (MIT License).
 - Run `npm run sync-configs` to refresh the three `.config` files from upstream Dark Reader.
 
-## License
+## Privacy & License
 
-MIT — see [LICENSE](LICENSE).
+- **Privacy**: 100% local processing, zero analytics or data collection — see [PRIVACY.md](PRIVACY.md).
+- **License**: MIT — see [LICENSE](LICENSE).
