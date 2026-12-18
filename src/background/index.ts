@@ -155,6 +155,7 @@ async function handleToggleSite(tab: chrome.tabs.Tab | null): Promise<ExtensionS
   const skippedAsDark =
     theme.style === 'default' &&
     decision.siteEnabled &&
+    !decision.invertPage &&
     !(decision.applyEngine && !(decision.runDetector && detectedDark));
   const currentlyActive = decision.siteEnabled && !skippedAsDark;
   if (tab?.id != null) {
@@ -176,7 +177,7 @@ async function handleGetPopupState(
     return {
       settings,
       host: null,
-      decision: {siteEnabled: false, applyEngine: false, runDetector: false},
+      decision: {siteEnabled: false, applyEngine: false, invertPage: false, runDetector: false},
       detectedDark: false,
       profile: [],
     };

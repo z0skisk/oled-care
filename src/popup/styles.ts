@@ -556,4 +556,37 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text-hover);
   border-color: #555555;
 }
+
+.backup-row {
+  display: flex;
+  gap: 5px;
+}
+
+.backup-row > button {
+  flex: 1 1 0;
+}
+
+.import-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.import-text {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 4px 6px;
+  font: 11px/1.3 ui-monospace, monospace;
+}
+
+.import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+}
 `;

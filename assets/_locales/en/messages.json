@@ -73,5 +73,14 @@
   "section_tone": { "message": "Tone" },
   "section_media": { "message": "Media" },
   "section_tools": { "message": "Tools" },
-  "section_saved": { "message": "Saved on this site" }
+  "section_saved": { "message": "Saved on this site" },
+  "invert_page": { "message": "Invert page (canvas)" },
+  "invert_page_desc": { "message": "Fast invert mode for canvas apps (Google Docs, Figma, PDFs)" },
+  "backup_export": { "message": "Export" },
+  "backup_import": { "message": "Import" },
+  "backup_file": { "message": "File…" },
+  "backup_apply": { "message": "Apply" },
+  "backup_placeholder": { "message": "Paste backup JSON..." },
+  "backup_ok": { "message": "Imported" },
+  "backup_invalid": { "message": "Invalid backup JSON" }
 }

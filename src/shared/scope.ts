@@ -132,6 +132,7 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
       theme: {...DEFAULT_THEME},
       disabledSites: [],
       enabledSites: [],
+      invertedSites: [],
       siteThemes: {},
     };
   }
@@ -153,6 +154,7 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
         : DEFAULT_SETTINGS.enableByDefault,
     disabledSites: normalizeHostList(obj.disabledSites),
     enabledSites: normalizeHostList(obj.enabledSites),
+    invertedSites: normalizeHostList(obj.invertedSites),
     theme: normalizeTheme(obj.theme),
     siteThemes,
   };
@@ -214,18 +216,33 @@ export function resolveSiteDecision(params: {
 }): SiteDecision {
   const {settings, host, isInDarkSitesConfig, style = 'oled'} = params;
   if (!isSiteEnabled(settings, host)) {
-    return {siteEnabled: false, applyEngine: false, runDetector: false};
+    return {siteEnabled: false, applyEngine: false, runDetector: false, invertPage: false};
+  }
+  if (host && settings.invertedSites.includes(host)) {
+    return {siteEnabled: true, applyEngine: false, runDetector: false, invertPage: true};
   }
   if (style === 'oled') {
-    return {siteEnabled: true, applyEngine: true, runDetector: !isInDarkSitesConfig};
+    return {siteEnabled: true, applyEngine: true, runDetector: !isInDarkSitesConfig, invertPage: false};
   }
   if (host && settings.enabledSites.includes(host)) {
-    return {siteEnabled: true, applyEngine: true, runDetector: false};
+    return {siteEnabled: true, applyEngine: true, runDetector: false, invertPage: false};
   }
   if (isInDarkSitesConfig) {
-    return {siteEnabled: true, applyEngine: false, runDetector: false};
+    return {siteEnabled: true, applyEngine: false, runDetector: false, invertPage: false};
   }
-  return {siteEnabled: true, applyEngine: true, runDetector: true};
+  return {siteEnabled: true, applyEngine: true, runDetector: true, invertPage: false};
+}
+
+export function setSiteInverted(
+  settings: ExtensionSettings,
+  host: string,
+  inverted: boolean,
+): ExtensionSettings {
+  const cleaned = settings.invertedSites.filter((h) => h !== host);
+  return {
+    ...settings,
+    invertedSites: inverted ? [...cleaned, host] : cleaned,
+  };
 }
 
 export function toggleSiteEnabled(

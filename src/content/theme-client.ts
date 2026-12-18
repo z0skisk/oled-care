@@ -60,8 +60,37 @@ function detectDarkTheme(config: TabEngineConfig, canRecheck: boolean): void {
   }, (config.detectorHints as DetectorHint[] | null) ?? []);
 }
 
+const INVERT_STYLE_CLASS = 'oledcare--invert';
+const INVERT_CSS = [
+  'html { filter: invert(1) hue-rotate(180deg) !important; background-color: #000000 !important; }',
+  'img, video, picture, svg image { filter: invert(1) hue-rotate(180deg) !important; }',
+].join('\n');
+
+function setInvertPage(on: boolean): void {
+  const existing = document.querySelector(`style.${INVERT_STYLE_CLASS}`);
+  if (!on) {
+    existing?.remove();
+    return;
+  }
+  if (existing) {
+    return;
+  }
+  const style = document.createElement('style');
+  style.className = INVERT_STYLE_CLASS;
+  style.textContent = INVERT_CSS;
+  (document.head || document.documentElement)?.appendChild(style);
+}
+
 function applyTabConfig(config: TabEngineConfig | null): void {
   stopDetection();
+  if (config?.invertPage) {
+    removeDynamicTheme();
+    document.querySelector('.darkreader--fallback')?.remove();
+    setInvertPage(true);
+    writeEnabledForHost(true);
+    return;
+  }
+  setInvertPage(false);
   if (!config || !config.applyEngine) {
     removeDynamicTheme();
     document.querySelector('.darkreader--fallback')?.remove();

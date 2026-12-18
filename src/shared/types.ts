@@ -13,6 +13,7 @@ export interface ExtensionSettings {
   enableByDefault: boolean;
   disabledSites: string[];
   enabledSites: string[];
+  invertedSites: string[];
   theme: ThemeConfig;
   siteThemes: Record<string, Partial<ThemeConfig>>;
 }
@@ -30,6 +31,7 @@ export interface SiteDecision {
   siteEnabled: boolean;
   applyEngine: boolean;
   runDetector: boolean;
+  invertPage: boolean;
 }
 
 export type ElementAction = 'darken' | 'invert' | 'hide';
@@ -95,6 +97,7 @@ export interface TabEngineConfig {
   siteEnabled: boolean;
   applyEngine: boolean;
   runDetector: boolean;
+  invertPage: boolean;
   theme: ThemeConfig;
   fixes: unknown[] | null;
   detectorHints: unknown[] | null;

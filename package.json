@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
+    "package": "node scripts/package.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test.mjs",
     "sync-configs": "node scripts/sync-configs.mjs"

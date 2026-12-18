@@ -161,10 +161,15 @@ function isBrandColor(hsl: HSLA): boolean {
 }
 const MAX_TINT_ALPHA = 0.2;
 
+function hslChroma({s, l}: HSLA): number {
+    return s * (1 - Math.abs(2 * l - 1));
+}
+
 function modifyBgHSL({h, s, l, a}: HSLA, pole: HSLA): HSLA {
     const isDark = l < 0.5;
     const isBlue = h > 200 && h < 280;
-    const isNeutral = s < 0.12 || (l > 0.8 && isBlue);
+    const isPaleTint = l > 0.75 && hslChroma({h, s, l}) < 0.06;
+    const isNeutral = s < 0.12 || isPaleTint || (l > 0.8 && isBlue);
     // Faint grey tints (hover/selected overlays) flip: a shade on a light page becomes a glow on a dark one
     if (a != null && a <= MAX_TINT_ALPHA && s < 0.12) {
         return {h: 0, s: 0, l: 1 - l, a};
@@ -210,15 +215,28 @@ function modifyBgHSL({h, s, l, a}: HSLA, pole: HSLA): HSLA {
     return {h: hx, s, l: lx, a};
 }
 
-// Page bases (#0f0f0f, #0d1117, #121212, #1a1a1a) sit below this; hover and card greys (#202020+) sit above
-const DARK_SITE_BASE_LIGHTNESS = 0.11;
+// Page bases (#0f0f0f, #0d1117, #0f172a, #15202b, #1b2838, #1e1f22, #212121, #242526)
+// sit at or below this lightness with low RGB chroma; elevated dark cards sit between
+// base and DARK_SITE_CARD_LIGHTNESS. Using chroma instead of HSL saturation ensures
+// slate/navy dark themes (GitHub, X, Steam, Tailwind) still snap to true black while
+// genuinely vivid dark brand surfaces stay untouched.
+const DARK_SITE_BASE_LIGHTNESS = 0.165;
+const DARK_SITE_CARD_LIGHTNESS = 0.34;
+const DARK_SITE_MAX_NEUTRAL_CHROMA = 0.12;
 
-// Dark page: its near-black base becomes the pole, other dark surfaces deepen, light parts stay
+// Dark page: low-chroma dark bases snap to the OLED pole, elevated dark cards deepen while keeping subtle lift,
+// and vivid brand surfaces, faint hover tints, and light elements stay untouched
 function modifyDarkSiteBgHSL(hsl: HSLA, pole: HSLA): HSLA {
-    // Only near-black page bases go to black; cards, panels and accents keep the site's own colors
     const isTint = hsl.a != null && hsl.a <= MAX_TINT_ALPHA;
-    if (!isTint && hsl.l <= DARK_SITE_BASE_LIGHTNESS) {
+    if (isTint || hslChroma(hsl) >= DARK_SITE_MAX_NEUTRAL_CHROMA) {
+        return hsl;
+    }
+    if (hsl.l <= DARK_SITE_BASE_LIGHTNESS) {
         return {...pole, a: hsl.a};
+    }
+    if (hsl.l <= DARK_SITE_CARD_LIGHTNESS) {
+        const lx = scale(hsl.l, DARK_SITE_BASE_LIGHTNESS, DARK_SITE_CARD_LIGHTNESS, Math.min(pole.l + 0.04, 0.2), 0.22);
+        return {h: pole.h, s: pole.s, l: lx, a: hsl.a};
     }
     return hsl;
 }
