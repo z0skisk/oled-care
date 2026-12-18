@@ -5,10 +5,19 @@ export const ELEMENT_ACTIONS: readonly ElementAction[] = [
   'darken',
   'invert',
   'hide',
+  'move',
 ];
 const MAX_SELECTOR_LENGTH = 1000;
+const MAX_OFFSET_PX = 4000;
 // Brightness for each stacked darken step; the last one is pure black
 export const DARKEN_STEPS = [0.45, 0.2, 0];
+
+function normalizeOffset(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(MAX_OFFSET_PX, Math.max(-MAX_OFFSET_PX, Math.round(value)));
+}
 
 export type RuleConflictKind = 'same' | 'child' | 'parent' | null;
 
@@ -43,12 +52,16 @@ export function normalizeRules(value: unknown): ElementRule[] {
         ? raw.createdAt
         : 0;
     const level = normalizeLevel(raw.action, raw.level);
+    const dx = normalizeOffset(raw.dx);
+    const dy = normalizeOffset(raw.dy);
+    const hasOffset = dx !== 0 || dy !== 0;
     bySelector.delete(selector);
     bySelector.set(selector, {
       selector,
       action: raw.action,
       createdAt,
       ...(level ? {level} : {}),
+      ...(hasOffset ? {dx, dy} : {}),
     });
   }
   return [...bySelector.values()];
@@ -57,28 +70,64 @@ export function normalizeRules(value: unknown): ElementRule[] {
 function normalizeLevel(action: ElementAction, value: unknown): number {
   const min = action === 'darken' ? 1 : 0;
   const level = typeof value === 'number' && Number.isInteger(value) ? value : min;
-  return action === 'hide' ? 0 : Math.min(Math.max(level, min), DARKEN_STEPS.length);
+  return action === 'hide' || action === 'move'
+    ? 0
+    : Math.min(Math.max(level, min), DARKEN_STEPS.length);
 }
 
-/** Applies an action on top of the element's current rule: darken stacks a step, invert keeps the steps */
-export function stackRule(current: ElementRule | undefined, action: ElementAction): Pick<ElementRule, 'action' | 'level'> {
+/** Applies an action on top of the element's current rule: darken stacks a step, invert keeps steps, move keeps offset */
+export function stackRule(
+  current: ElementRule | undefined,
+  action: ElementAction,
+): Pick<ElementRule, 'action' | 'level' | 'dx' | 'dy'> {
+  const offset =
+    current && (current.dx || current.dy)
+      ? {dx: normalizeOffset(current.dx), dy: normalizeOffset(current.dy)}
+      : {};
   if (!current || current.action === 'hide' || action === 'hide') {
     return {action, level: normalizeLevel(action, undefined)};
   }
+  if (action === 'move') {
+    return {
+      action: current.action === 'move' ? 'move' : current.action,
+      level: normalizeLevel(current.action, current.level),
+      ...offset,
+    };
+  }
+  if (current.action === 'move') {
+    return {action, level: normalizeLevel(action, undefined), ...offset};
+  }
   const level = normalizeLevel(current.action, current.level);
   if (action === 'darken') {
-    return {action: current.action, level: Math.min(level + 1, DARKEN_STEPS.length)};
+    return {action: current.action, level: Math.min(level + 1, DARKEN_STEPS.length), ...offset};
   }
-  return {action: 'invert', level};
+  return {action: 'invert', level, ...offset};
 }
 
-export function ruleLabel({action, level}: ElementRule): string {
-  const darken = `${t('action_darken', 'Darken')} ×${level ?? 1}`;
-  if (action === 'darken') {
-    return darken;
+function formatOffset(dx?: number, dy?: number): string {
+  const x = normalizeOffset(dx);
+  const y = normalizeOffset(dy);
+  const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+  return `${sign(x)}, ${sign(y)}`;
+}
+
+export function ruleLabel({action, level, dx, dy}: ElementRule): string {
+  const hasOffset = Boolean(dx || dy);
+  if (action === 'move') {
+    const base = t('action_move', 'Move');
+    return hasOffset ? `${base} (${formatOffset(dx, dy)})` : base;
   }
-  const name = t(`action_${action}`, action);
-  return action === 'invert' && level ? `${name} + ${darken}` : name;
+  const darken = `${t('action_darken', 'Darken')} ×${level ?? 1}`;
+  let label =
+    action === 'darken'
+      ? darken
+      : action === 'invert' && level
+        ? `${t('action_invert', 'Invert')} + ${darken}`
+        : t(`action_${action}`, action);
+  if (hasOffset && action !== 'hide') {
+    label = `${label} · ${t('action_move', 'Move')}`;
+  }
+  return label;
 }
 
 export function upsertRule(rules: ElementRule[], rule: ElementRule): ElementRule[] {
@@ -138,18 +187,31 @@ export function findRuleConflict<T>(
 
 export function rulesCSS(rules: readonly ElementRule[]): string[] {
   const lines: string[] = [];
-  for (const {selector, action, level} of rules) {
+  for (const {selector, action, level, dx, dy} of rules) {
     const target = `:is(${selector})`;
     if (action === 'hide') {
       lines.push(`${target} { display: none !important; }`);
       continue;
     }
-    const filters = action === 'invert' ? ['invert(1) hue-rotate(180deg)'] : [];
-    const steps = normalizeLevel(action, level);
-    if (steps > 0) {
-      filters.push(`brightness(${DARKEN_STEPS[steps - 1]})`);
+    const decls: string[] = [];
+    if (action === 'darken' || action === 'invert') {
+      const filters = action === 'invert' ? ['invert(1) hue-rotate(180deg)'] : [];
+      const steps = normalizeLevel(action, level);
+      if (steps > 0) {
+        filters.push(`brightness(${DARKEN_STEPS[steps - 1]})`);
+      }
+      if (filters.length > 0) {
+        decls.push(`filter: ${filters.join(' ')} !important;`);
+      }
     }
-    lines.push(`html ${target} { filter: ${filters.join(' ')} !important; }`);
+    const ox = normalizeOffset(dx);
+    const oy = normalizeOffset(dy);
+    if (ox !== 0 || oy !== 0) {
+      decls.push(`translate: ${ox}px ${oy}px !important;`);
+    }
+    if (decls.length > 0) {
+      lines.push(`html ${target} { ${decls.join(' ')} }`);
+    }
   }
   return lines;
 }

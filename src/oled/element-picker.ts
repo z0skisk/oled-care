@@ -90,6 +90,16 @@ button.remove-rule { border-color: #db4245; color: #e08a8c; display: none; }
 button.remove-rule.visible { display: block; }
 .unlocked .when-locked { display: none; }
 .locked .when-unlocked { display: none; }
+.when-moving { display: none; }
+.moving .when-moving { display: flex; }
+.moving .when-locked-only { display: none; }
+.moving .box { outline-color: #4cd964; background: rgba(76, 217, 100, 0.12); }
+.move-status { font-family: ui-monospace, monospace; color: #c4c4c4; font-size: 11px; }
+.snap-line {
+    position: fixed; pointer-events: none; display: none; background: #38bdf8;
+}
+.snap-line--x { top: 0; bottom: 0; width: 1px; }
+.snap-line--y { left: 0; right: 0; height: 1px; }
 `;
 
 const HOST_STYLE =
@@ -247,6 +257,102 @@ interface LockedInfo {
   conflict: RuleConflict;
 }
 
+const SNAP_THRESHOLD = 8;
+
+export interface SnapResult {
+  dx: number;
+  dy: number;
+  guideX: number | null;
+  guideY: number | null;
+}
+
+/** Snaps a moving rect's edges to the closest X/Y guide within threshold. */
+export function snapOffset(
+  baseRect: {left: number; right: number; top: number; bottom: number},
+  dx: number,
+  dy: number,
+  guidesX: readonly number[],
+  guidesY: readonly number[],
+  threshold = SNAP_THRESHOLD,
+): SnapResult {
+  let bestDx = dx;
+  let bestDistX = threshold + 1;
+  let guideX: number | null = null;
+  const curLeft = baseRect.left + dx;
+  const curRight = baseRect.right + dx;
+  for (const gx of guidesX) {
+    const dl = Math.abs(gx - curLeft);
+    if (dl < bestDistX) {
+      bestDistX = dl;
+      bestDx = Math.round(dx + (gx - curLeft));
+      guideX = gx;
+    }
+    const dr = Math.abs(gx - curRight);
+    if (dr < bestDistX) {
+      bestDistX = dr;
+      bestDx = Math.round(dx + (gx - curRight));
+      guideX = gx;
+    }
+  }
+
+  let bestDy = dy;
+  let bestDistY = threshold + 1;
+  let guideY: number | null = null;
+  const curTop = baseRect.top + dy;
+  const curBottom = baseRect.bottom + dy;
+  for (const gy of guidesY) {
+    const dt = Math.abs(gy - curTop);
+    if (dt < bestDistY) {
+      bestDistY = dt;
+      bestDy = Math.round(dy + (gy - curTop));
+      guideY = gy;
+    }
+    const db = Math.abs(gy - curBottom);
+    if (db < bestDistY) {
+      bestDistY = db;
+      bestDy = Math.round(dy + (gy - curBottom));
+      guideY = gy;
+    }
+  }
+
+  return {dx: bestDx, dy: bestDy, guideX, guideY};
+}
+
+function collectSnapGuides(target: Element): {x: number[]; y: number[]} {
+  const x = new Set<number>([0, window.innerWidth]);
+  const y = new Set<number>([0, window.innerHeight]);
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let count = 0;
+
+  const candidates: Element[] = [];
+  if (target.parentElement) {
+    for (const sib of target.parentElement.children) {
+      candidates.push(sib);
+    }
+    candidates.push(target.parentElement);
+  }
+  for (const el of document.querySelectorAll('header, nav, main, aside, footer, section, article, [role="banner"], [role="navigation"], [role="main"]')) {
+    candidates.push(el);
+  }
+
+  for (const el of candidates) {
+    if (count >= 48 || el === target || target.contains(el)) {
+      continue;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8 || r.right < 0 || r.left > vw || r.bottom < 0 || r.top > vh) {
+      continue;
+    }
+    x.add(Math.round(r.left));
+    x.add(Math.round(r.right));
+    y.add(Math.round(r.top));
+    y.add(Math.round(r.bottom));
+    count++;
+  }
+  return {x: [...x], y: [...y]};
+}
+
 interface PickerCallbacks {
   getRules(): readonly ElementRule[];
   onSave(rule: ElementRule, replaceSelectors: readonly string[]): void;
@@ -280,9 +386,14 @@ class PickerPanel {
   private removeBtn: HTMLButtonElement;
   private parentBtn: HTMLButtonElement;
   private childBtn: HTMLButtonElement;
+  private moveStatusEl = makeEl('div', 'move-status when-moving');
+  private snapLineX = makeEl('div', 'snap-line snap-line--x');
+  private snapLineY = makeEl('div', 'snap-line snap-line--y');
 
   constructor(callbacks: {
     onAction(action: ElementAction): void;
+    onSaveMove(): void;
+    onResetMove(): void;
     onRemove(): void;
     onPreview(action: ElementAction | null): void;
     onParent(): void;
@@ -375,7 +486,18 @@ class PickerPanel {
       this.selectorEl,
       this.countEl,
       this.conflictEl,
-      rowOf('when-locked', ...this.actionBtns),
+      this.moveStatusEl,
+      makeEl(
+        'div',
+        'hint when-moving',
+        t('picker_move_hint', 'Drag anywhere · Arrows (Shift 10px) · Enter save · Esc cancel'),
+      ),
+      rowOf(
+        'when-moving',
+        button(t('picker_save', 'Save'), 'Enter', callbacks.onSaveMove, 'action'),
+        button(t('picker_reset_pos', 'Reset'), '', callbacks.onResetMove),
+      ),
+      rowOf('when-locked when-locked-only', ...this.actionBtns),
       this.removeBtn,
       rowOf(
         '',
@@ -388,7 +510,7 @@ class PickerPanel {
         ),
       ),
     );
-    this.layer.append(this.filteredLayer, this.box, this.panel);
+    this.layer.append(this.filteredLayer, this.snapLineX, this.snapLineY, this.box, this.panel);
     root.append(this.layer);
   }
 
@@ -526,6 +648,28 @@ class PickerPanel {
     this.conflictEl.classList.toggle('visible', Boolean(conflictText));
     this.removeBtn.classList.toggle('visible', conflictKind === 'same');
   }
+
+  setMoving(offset: {dx: number; dy: number} | null, guideX: number | null = null, guideY: number | null = null): void {
+    this.layer.classList.toggle('moving', Boolean(offset));
+    if (offset) {
+      const s = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+      this.moveStatusEl.textContent = `${t('action_move', 'Move')}: X ${s(offset.dx)}px, Y ${s(offset.dy)}px`;
+    } else {
+      this.moveStatusEl.textContent = '';
+    }
+    if (guideX != null) {
+      this.snapLineX.style.left = `${guideX}px`;
+      this.snapLineX.style.display = 'block';
+    } else {
+      this.snapLineX.style.display = 'none';
+    }
+    if (guideY != null) {
+      this.snapLineY.style.top = `${guideY}px`;
+      this.snapLineY.style.display = 'block';
+    } else {
+      this.snapLineY.style.display = 'none';
+    }
+  }
 }
 
 function isPickable(element: Element | null): element is Element {
@@ -566,21 +710,40 @@ class ElementPicker {
   private children: Element[] = [];
   private point: {x: number; y: number} | null = null;
   private frame = 0;
+  private moving = false;
+  private moveOffset = {dx: 0, dy: 0};
+  private dragStart: {
+    x: number;
+    y: number;
+    dx: number;
+    dy: number;
+    baseRect: {left: number; right: number; top: number; bottom: number};
+    guidesX: number[];
+    guidesY: number[];
+  } | null = null;
+  private dragFrame = 0;
+  private pendingDrag: {x: number; y: number; altKey: boolean} | null = null;
 
   constructor(callbacks: PickerCallbacks) {
     this.callbacks = callbacks;
     this.panel = new PickerPanel({
-      onAction: (action) => this.save(action),
+      onAction: (action) => (action === 'move' ? this.startMove() : this.save(action)),
+      onSaveMove: () => this.saveMove(),
+      onResetMove: () => this.resetMove(),
       onRemove: () => this.removeLocked(),
-      onPreview: (action) => this.preview(action),
+      onPreview: (action) => this.preview(action === 'move' ? null : action),
       onParent: () => this.parent(),
       onChild: () => this.child(),
-      onCancel: () => this.stop(),
+      onCancel: () => (this.moving ? this.cancelMove() : this.stop()),
     });
   }
 
   get active(): boolean {
     return this.panel.host.isConnected;
+  }
+
+  get isMoving(): boolean {
+    return this.moving;
   }
 
   start(): void {
@@ -590,6 +753,8 @@ class ElementPicker {
     this.panel.show(null);
     document.documentElement.append(this.panel.host);
     window.addEventListener('mousemove', this.onMove, true);
+    window.addEventListener('pointermove', this.onPointerMove, true);
+    window.addEventListener('pointercancel', this.onPointerEnd, true);
     window.addEventListener('mouseover', this.onMove, true);
     window.addEventListener('wheel', this.onWheel, {
       capture: true,
@@ -612,6 +777,8 @@ class ElementPicker {
       return;
     }
     window.removeEventListener('mousemove', this.onMove, true);
+    window.removeEventListener('pointermove', this.onPointerMove, true);
+    window.removeEventListener('pointercancel', this.onPointerEnd, true);
     window.removeEventListener('mouseover', this.onMove, true);
     window.removeEventListener('wheel', this.onWheel, true);
     window.removeEventListener('scroll', this.schedule, true);
@@ -621,10 +788,16 @@ class ElementPicker {
       window.removeEventListener(type, this.onBlocked, true),
     );
     cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.dragFrame);
     this.panel.renderFiltered([]);
     this.panel.clearSampledPixel();
+    this.panel.setMoving(null);
     this.panel.host.remove();
     this.hovered = this.locked = null;
+    this.moving = false;
+    this.dragStart = null;
+    this.pendingDrag = null;
+    this.moveOffset = {dx: 0, dy: 0};
     this.point = null;
     this.children = [];
     this.callbacks.onPreview(null);
@@ -646,8 +819,48 @@ class ElementPicker {
     return e.composedPath().includes(this.panel.host);
   }
 
+  private onPointerEnd = (): void => {
+    this.dragStart = null;
+    this.pendingDrag = null;
+    if (this.moving) {
+      this.panel.setMoving(this.moveOffset, null, null);
+    }
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (!this.moving || !this.dragStart) {
+      return;
+    }
+    this.pendingDrag = {x: e.clientX, y: e.clientY, altKey: e.altKey};
+    if (this.dragFrame) {
+      return;
+    }
+    this.dragFrame = requestAnimationFrame(() => {
+      this.dragFrame = 0;
+      if (!this.moving || !this.dragStart || !this.pendingDrag) {
+        return;
+      }
+      const rawDx = Math.round(this.dragStart.dx + (this.pendingDrag.x - this.dragStart.x));
+      const rawDy = Math.round(this.dragStart.dy + (this.pendingDrag.y - this.dragStart.y));
+      if (this.pendingDrag.altKey) {
+        this.moveOffset = {dx: rawDx, dy: rawDy};
+        this.previewMove(null, null);
+      } else {
+        const snapped = snapOffset(
+          this.dragStart.baseRect,
+          rawDx,
+          rawDy,
+          this.dragStart.guidesX,
+          this.dragStart.guidesY,
+        );
+        this.moveOffset = {dx: snapped.dx, dy: snapped.dy};
+        this.previewMove(snapped.guideX, snapped.guideY);
+      }
+    });
+  };
+
   private onMove = (e: MouseEvent): void => {
-    if (this.locked || this.ours(e)) {
+    if (this.moving || this.locked || this.ours(e)) {
       return;
     }
     this.point = {x: e.clientX, y: e.clientY};
@@ -675,6 +888,29 @@ class ElementPicker {
     }
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (this.moving && e instanceof PointerEvent && this.locked) {
+      if (e.type === 'pointerdown' && e.button === 0) {
+        const rect = this.locked.getBoundingClientRect();
+        const guides = collectSnapGuides(this.locked);
+        this.dragStart = {
+          x: e.clientX,
+          y: e.clientY,
+          dx: this.moveOffset.dx,
+          dy: this.moveOffset.dy,
+          baseRect: {
+            left: rect.left - this.moveOffset.dx,
+            right: rect.right - this.moveOffset.dx,
+            top: rect.top - this.moveOffset.dy,
+            bottom: rect.bottom - this.moveOffset.dy,
+          },
+          guidesX: guides.x,
+          guidesY: guides.y,
+        };
+      } else if (e.type === 'pointerup') {
+        this.onPointerEnd();
+      }
+      return;
+    }
     if (e.type === 'click' && e instanceof MouseEvent) {
       const element = document.elementFromPoint(e.clientX, e.clientY);
       if (isPickable(element)) {
@@ -810,6 +1046,91 @@ class ElementPicker {
     this.callbacks.onSave(rule, replaceSelectors);
   }
 
+  private buildMoveRule(conflict: RuleConflict): ElementRule {
+    const base = this.rule('move', conflict);
+    return {
+      ...base,
+      dx: this.moveOffset.dx,
+      dy: this.moveOffset.dy,
+    };
+  }
+
+  private startMove(): void {
+    if (!this.locked) {
+      return;
+    }
+    const conflict = this.conflictFor(this.locked);
+    if (conflict.kind === 'child' || conflict.kind === 'parent') {
+      return;
+    }
+    const current = conflict.kind === 'same' ? conflict.rules[conflict.rules.length - 1] : undefined;
+    this.moveOffset = {dx: current?.dx ?? 0, dy: current?.dy ?? 0};
+    this.moving = true;
+    this.dragStart = null;
+    this.previewMove();
+  }
+
+  private previewMove(guideX: number | null = null, guideY: number | null = null): void {
+    if (!this.locked || !this.moving) {
+      return;
+    }
+    const conflict = this.conflictFor(this.locked);
+    const replaceSelectors =
+      conflict.kind === 'same' ? conflict.rules.map((r) => r.selector) : [];
+    this.callbacks.onPreview(this.buildMoveRule(conflict), replaceSelectors);
+    this.panel.setMoving(this.moveOffset, guideX, guideY);
+    this.schedule();
+  }
+
+  private resetMove(): void {
+    if (!this.moving) {
+      return;
+    }
+    this.moveOffset = {dx: 0, dy: 0};
+    this.previewMove();
+  }
+
+  cancelMove(): void {
+    if (!this.moving) {
+      return;
+    }
+    this.moving = false;
+    this.dragStart = null;
+    this.panel.setMoving(null);
+    this.callbacks.onPreview(null);
+    this.schedule();
+  }
+
+  nudgeMove(dx: number, dy: number): void {
+    if (!this.moving) {
+      return;
+    }
+    this.moveOffset = {dx: this.moveOffset.dx + dx, dy: this.moveOffset.dy + dy};
+    this.previewMove();
+  }
+
+  saveMove(): void {
+    if (!this.locked || !this.moving) {
+      return;
+    }
+    const conflict = this.conflictFor(this.locked);
+    if (conflict.kind === 'child' || conflict.kind === 'parent') {
+      return;
+    }
+    const replaceSelectors =
+      conflict.kind === 'same' ? conflict.rules.map((r) => r.selector) : [];
+    const rule = this.buildMoveRule(conflict);
+    const isEmptyMove = rule.action === 'move' && !rule.dx && !rule.dy;
+    this.stop();
+    if (isEmptyMove) {
+      if (replaceSelectors.length > 0) {
+        this.callbacks.onRemove(replaceSelectors);
+      }
+      return;
+    }
+    this.callbacks.onSave(rule, replaceSelectors);
+  }
+
   private removeLocked(): void {
     if (!this.locked) {
       return;
@@ -901,7 +1222,39 @@ export function createElementPickerFeature(): OledFeature {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      picker?.stop();
+      if (picker?.isMoving) {
+        picker.cancelMove();
+      } else {
+        picker?.stop();
+      }
+      return;
+    }
+    if (!picker?.isMoving) {
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      picker.saveMove();
+      return;
+    }
+    const step = e.shiftKey ? 10 : 1;
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      picker.nudgeMove(-step, 0);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      picker.nudgeMove(step, 0);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      picker.nudgeMove(0, -step);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      picker.nudgeMove(0, step);
     }
   }
 
