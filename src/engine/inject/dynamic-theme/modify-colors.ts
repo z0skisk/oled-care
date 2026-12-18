@@ -220,18 +220,27 @@ function modifyBgHSL({h, s, l, a}: HSLA, pole: HSLA): HSLA {
 
 // Page bases (#0f0f0f, #0d1117, #0f172a, #15202b, #1b2838, #1e1f22, #212121, #242526)
 // sit at or below this lightness with low RGB chroma; elevated dark cards sit between
-// base and DARK_SITE_CARD_LIGHTNESS. Using chroma instead of HSL saturation ensures
-// slate/navy dark themes (GitHub, X, Steam, Tailwind) still snap to true black while
-// genuinely vivid dark brand surfaces stay untouched.
+// base and DARK_SITE_CARD_LIGHTNESS. Neutral greys (chroma < 0.04) and cool slate/navy
+// dark themes (hue 190..250, chroma < 0.12) snap to true black, while chromatic dark
+// glows/accents (green, purple, red, amber) stay untouched.
 const DARK_SITE_BASE_LIGHTNESS = 0.165;
 const DARK_SITE_CARD_LIGHTNESS = 0.34;
-const DARK_SITE_MAX_NEUTRAL_CHROMA = 0.12;
+const DARK_SITE_NEUTRAL_CHROMA = 0.04;
+const DARK_SITE_SLATE_CHROMA = 0.12;
 
-// Dark page: low-chroma dark bases snap to the OLED pole, elevated dark cards deepen while keeping subtle lift,
-// and vivid brand surfaces, faint hover tints, and light elements stay untouched
+function isDarkSiteNeutral(hsl: HSLA): boolean {
+    const chroma = hslChroma(hsl);
+    if (chroma < DARK_SITE_NEUTRAL_CHROMA) {
+        return true;
+    }
+    return hsl.h >= 190 && hsl.h <= 250 && chroma < DARK_SITE_SLATE_CHROMA;
+}
+
+// Dark page: neutral/slate dark bases snap to the OLED pole, elevated dark cards deepen while keeping subtle lift,
+// and colored dark glows/brand surfaces, faint hover tints, and light elements stay untouched
 function modifyDarkSiteBgHSL(hsl: HSLA, pole: HSLA): HSLA {
     const isTint = hsl.a != null && hsl.a <= MAX_TINT_ALPHA;
-    if (isTint || hslChroma(hsl) >= DARK_SITE_MAX_NEUTRAL_CHROMA) {
+    if (isTint || !isDarkSiteNeutral(hsl)) {
         return hsl;
     }
     if (hsl.l <= DARK_SITE_BASE_LIGHTNESS) {
