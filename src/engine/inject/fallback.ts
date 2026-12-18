@@ -12,7 +12,7 @@ if (
   const css = [
     'html, body, body :not(iframe) {',
     '    background-color: #000000 !important;',
-    '    border-color: #776e62 !important;',
+    '    border-color: #222222 !important;',
     '    color: #e8e6e3 !important;',
     '}',
     'html, body {',

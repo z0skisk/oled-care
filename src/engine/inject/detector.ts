@@ -98,6 +98,12 @@ function hasBuiltInDarkTheme() {
     return finalLightness < 0.5;
 }
 
+const DARK_CLASS_NAMES = ['dark', 'theme-dark', 'dark-mode', 'dark-theme', '__fb-dark-mode'];
+
+function hasDarkRootClass(el: Element | null): boolean {
+    return el != null && DARK_CLASS_NAMES.some((c) => el.classList.contains(c));
+}
+
 function getDeclaredDarkTheme(): boolean | null {
     const colorSchemeMeta = document.querySelector(COLOR_SCHEME_META_SELECTOR) as HTMLMetaElement;
     if (colorSchemeMeta) {
@@ -109,10 +115,21 @@ function getDeclaredDarkTheme(): boolean | null {
         }
     }
 
+    const root = document.documentElement;
+    const dataTheme = (root.dataset.theme ?? '').toLocaleLowerCase();
+    const colorMode = (root.dataset.colorMode ?? '').toLocaleLowerCase();
+    const bsTheme = (root.dataset.bsTheme ?? '').toLocaleLowerCase();
+    const darkAttr = root.getAttribute('dark');
     if (
-        document.documentElement.classList.contains('dark') ||
-        document.body?.classList.contains('dark') ||
-        document.documentElement.dataset.theme?.toLocaleLowerCase() === 'dark'
+        hasDarkRootClass(root) ||
+        hasDarkRootClass(document.body) ||
+        dataTheme === 'dark' ||
+        dataTheme.startsWith('dark-') ||
+        dataTheme.endsWith('-dark') ||
+        dataTheme === 'night' ||
+        colorMode === 'dark' ||
+        bsTheme === 'dark' ||
+        (darkAttr !== null && darkAttr.toLocaleLowerCase() !== 'false')
     ) {
         return true;
     }

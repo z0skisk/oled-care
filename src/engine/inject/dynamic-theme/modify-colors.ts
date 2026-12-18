@@ -84,6 +84,9 @@ function modifyColorWithCache(rgb: RGBA, theme: Theme, modifyHSL: HSLModifyFunct
         rgbToHexString({r: rf, g: gf, b: bf}) :
         rgbToString({r: rf, g: gf, b: bf, a}));
 
+    if (fnCache.size >= 1024) {
+        fnCache.clear();
+    }
     fnCache.set(id, color);
     return color;
 }
@@ -323,9 +326,20 @@ export function modifyForegroundColor(rgb: RGBA, theme: Theme, shouldRegisterCol
 }
 
 function modifyBorderHSL({h, s, l, a}: HSLA, poleFg: HSLA, poleBg: HSLA): HSLA {
-    const isDark = l < 0.5;
-    const isNeutral = l < 0.2 || s < 0.24;
+    const isOledBg = poleBg.l <= 0.05;
+    const isNeutral = l < 0.2 || s < 0.24 || hslChroma({h, s, l}) < 0.12;
 
+    if (isOledBg && isNeutral) {
+        // Keep pure/near-black borders dark so buttons & players with black borders don't get phantom grey boxes
+        if (l <= 0.08) {
+            return {h: 0, s: 0, l, a};
+        }
+        // Subtle pure-neutral hairline on #000000 (no warm/brown tint, no glaring #808080 wireframe)
+        const lx = scale(l, 0.08, 1, 0.22, 0.11);
+        return {h: 0, s: 0, l: lx, a};
+    }
+
+    const isDark = l < 0.5;
     let hx = h;
     let sx = s;
 

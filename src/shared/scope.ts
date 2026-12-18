@@ -7,13 +7,27 @@ import {
   THEME_MAX,
   THEME_MIN,
 } from './defaults';
+import {DEFAULT_SCHEDULE, isInSchedule, normalizeSchedule} from './schedule';
 import type {
   DarkModeStyle,
   ExtensionSettings,
   OledChannel,
   SiteDecision,
+  SiteMode,
   ThemeConfig,
 } from './types';
+
+export const NATIVE_COLOR_HOSTS = ['figma.com'] as const;
+
+export function isNativeColorHost(host: string | null): boolean {
+  if (!host) {
+    return false;
+  }
+  const lower = host.toLowerCase();
+  return NATIVE_COLOR_HOSTS.some((h) => lower === h || lower.endsWith(`.${h}`));
+}
+
+const VALID_SITE_MODES = new Set<SiteMode>(['auto', 'full', 'deepen', 'invert']);
 
 export function clampThemeValue(value: unknown, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -132,7 +146,8 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
       theme: {...DEFAULT_THEME},
       disabledSites: [],
       enabledSites: [],
-      invertedSites: [],
+      siteModes: {},
+      schedule: {...DEFAULT_SCHEDULE},
       siteThemes: {},
     };
   }
@@ -146,6 +161,19 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
       }
     }
   }
+  const siteModes: Record<string, SiteMode> = {};
+  // Migrate legacy invertedSites array cleanly
+  for (const host of normalizeHostList(obj.invertedSites)) {
+    siteModes[host] = 'invert';
+  }
+  if (obj.siteModes && typeof obj.siteModes === 'object' && !Array.isArray(obj.siteModes)) {
+    for (const [host, mode] of Object.entries(obj.siteModes as Record<string, unknown>)) {
+      const cleanHost = host.trim().toLowerCase();
+      if (cleanHost && typeof mode === 'string' && VALID_SITE_MODES.has(mode as SiteMode) && mode !== 'auto') {
+        siteModes[cleanHost] = mode as SiteMode;
+      }
+    }
+  }
   return {
     enabled: typeof obj.enabled === 'boolean' ? obj.enabled : DEFAULT_SETTINGS.enabled,
     enableByDefault:
@@ -154,7 +182,8 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
         : DEFAULT_SETTINGS.enableByDefault,
     disabledSites: normalizeHostList(obj.disabledSites),
     enabledSites: normalizeHostList(obj.enabledSites),
-    invertedSites: normalizeHostList(obj.invertedSites),
+    siteModes,
+    schedule: normalizeSchedule(obj.schedule),
     theme: normalizeTheme(obj.theme),
     siteThemes,
   };
@@ -193,15 +222,37 @@ export function resolveThemeForHost(
   };
 }
 
+export function getSiteMode(settings: ExtensionSettings, host: string | null): SiteMode {
+  return (host && settings.siteModes[host]) || 'auto';
+}
+
+export function setSiteMode(
+  settings: ExtensionSettings,
+  host: string,
+  mode: SiteMode,
+): ExtensionSettings {
+  const next = {...settings.siteModes};
+  if (mode === 'auto') {
+    delete next[host];
+  } else {
+    next[host] = mode;
+  }
+  return {...settings, siteModes: next};
+}
+
 export function isSiteEnabled(
   settings: ExtensionSettings,
   host: string | null,
+  now = new Date(),
 ): boolean {
-  if (!settings.enabled) {
+  if (!settings.enabled || !isInSchedule(settings.schedule, now)) {
     return false;
   }
   if (!host) {
     return true;
+  }
+  if (isNativeColorHost(host)) {
+    return settings.enabledSites.includes(host) && !settings.disabledSites.includes(host);
   }
   return settings.enableByDefault
     ? !settings.disabledSites.includes(host)
@@ -213,36 +264,35 @@ export function resolveSiteDecision(params: {
   host: string | null;
   isInDarkSitesConfig: boolean;
   style?: DarkModeStyle;
+  now?: Date;
 }): SiteDecision {
-  const {settings, host, isInDarkSitesConfig, style = 'oled'} = params;
-  if (!isSiteEnabled(settings, host)) {
-    return {siteEnabled: false, applyEngine: false, runDetector: false, invertPage: false};
+  const {settings, host, isInDarkSitesConfig, style = 'oled', now} = params;
+  const siteMode = getSiteMode(settings, host);
+  if (!isSiteEnabled(settings, host, now)) {
+    return {siteEnabled: false, applyEngine: false, runDetector: false, invertPage: false, siteMode};
   }
-  if (host && settings.invertedSites.includes(host)) {
-    return {siteEnabled: true, applyEngine: false, runDetector: false, invertPage: true};
+  if (siteMode === 'invert') {
+    return {siteEnabled: true, applyEngine: false, runDetector: false, invertPage: true, siteMode};
+  }
+  if (siteMode === 'full' || siteMode === 'deepen') {
+    return {siteEnabled: true, applyEngine: true, runDetector: false, invertPage: false, siteMode};
   }
   if (style === 'oled') {
-    return {siteEnabled: true, applyEngine: true, runDetector: !isInDarkSitesConfig, invertPage: false};
+    return {
+      siteEnabled: true,
+      applyEngine: true,
+      runDetector: !isInDarkSitesConfig,
+      invertPage: false,
+      siteMode,
+    };
   }
   if (host && settings.enabledSites.includes(host)) {
-    return {siteEnabled: true, applyEngine: true, runDetector: false, invertPage: false};
+    return {siteEnabled: true, applyEngine: true, runDetector: false, invertPage: false, siteMode};
   }
   if (isInDarkSitesConfig) {
-    return {siteEnabled: true, applyEngine: false, runDetector: false, invertPage: false};
+    return {siteEnabled: true, applyEngine: false, runDetector: false, invertPage: false, siteMode};
   }
-  return {siteEnabled: true, applyEngine: true, runDetector: true, invertPage: false};
-}
-
-export function setSiteInverted(
-  settings: ExtensionSettings,
-  host: string,
-  inverted: boolean,
-): ExtensionSettings {
-  const cleaned = settings.invertedSites.filter((h) => h !== host);
-  return {
-    ...settings,
-    invertedSites: inverted ? [...cleaned, host] : cleaned,
-  };
+  return {siteEnabled: true, applyEngine: true, runDetector: true, invertPage: false, siteMode};
 }
 
 export function toggleSiteEnabled(
@@ -253,7 +303,7 @@ export function toggleSiteEnabled(
   const disabledSites = settings.disabledSites.filter((h) => h !== host);
   const enabledSites = settings.enabledSites.filter((h) => h !== host);
 
-  if (!settings.enableByDefault) {
+  if (!settings.enableByDefault || isNativeColorHost(host)) {
     if (settings.enabledSites.includes(host)) {
       return {...settings, disabledSites, enabledSites};
     }

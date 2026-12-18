@@ -20,12 +20,22 @@ const isIFrame = (() => {
 })();
 
 let recheckOnLoad: (() => void) | null = null;
+let themeAttrObserver: MutationObserver | null = null;
+let themeAttrTimer: ReturnType<typeof setTimeout> | null = null;
 
 function stopDetection(): void {
   stopDarkThemeDetector();
   if (recheckOnLoad) {
     window.removeEventListener('load', recheckOnLoad);
     recheckOnLoad = null;
+  }
+  if (themeAttrObserver) {
+    themeAttrObserver.disconnect();
+    themeAttrObserver = null;
+  }
+  if (themeAttrTimer !== null) {
+    clearTimeout(themeAttrTimer);
+    themeAttrTimer = null;
   }
 }
 
@@ -45,25 +55,47 @@ function onDarkThemeDetected(config: TabEngineConfig): void {
   }
 }
 
+function watchThemeAttributes(config: TabEngineConfig): void {
+  if (themeAttrObserver || !document.documentElement) {
+    return;
+  }
+  themeAttrObserver = new MutationObserver(() => {
+    if (themeAttrTimer !== null) {
+      return;
+    }
+    themeAttrTimer = setTimeout(() => {
+      themeAttrTimer = null;
+      detectDarkTheme(config, false);
+    }, 150);
+  });
+  themeAttrObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class', 'dark', 'data-theme', 'data-color-mode', 'data-bs-theme'],
+  });
+}
+
 // Pages that load their dark styles late are checked once more after load
 function detectDarkTheme(config: TabEngineConfig, canRecheck: boolean): void {
   runDarkThemeDetector((hasDarkTheme) => {
     if (hasDarkTheme) {
       onDarkThemeDetected(config);
-    } else if (canRecheck && document.readyState !== 'complete') {
-      recheckOnLoad = () => {
-        recheckOnLoad = null;
-        detectDarkTheme(config, false);
-      };
-      window.addEventListener('load', recheckOnLoad, {once: true});
+    } else if (canRecheck) {
+      if (document.readyState !== 'complete') {
+        recheckOnLoad = () => {
+          recheckOnLoad = null;
+          detectDarkTheme(config, false);
+        };
+        window.addEventListener('load', recheckOnLoad, {once: true});
+      }
+      watchThemeAttributes(config);
     }
   }, (config.detectorHints as DetectorHint[] | null) ?? []);
 }
 
 const INVERT_STYLE_CLASS = 'oledcare--invert';
 const INVERT_CSS = [
-  'html { filter: invert(1) hue-rotate(180deg) !important; background-color: #000000 !important; }',
-  'img, video, picture, svg image { filter: invert(1) hue-rotate(180deg) !important; }',
+  'html { color-scheme: light !important; filter: invert(1) hue-rotate(180deg) !important; background-color: #ffffff !important; }',
+  'img, video, svg image { filter: invert(1) hue-rotate(180deg) !important; }',
 ].join('\n');
 
 function setInvertPage(on: boolean): void {
