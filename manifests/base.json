@@ -1,0 +1,64 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extension_name__",
+  "version": "1.0.0",
+  "description": "__MSG_extension_description__",
+  "default_locale": "en",
+  "icons": {
+    "16": "icons/dr_16.png",
+    "48": "icons/dr_48.png",
+    "128": "icons/dr_128.png"
+  },
+  "action": {
+    "default_title": "OLED care",
+    "default_icon": {
+      "19": "icons/dr_active_19.png",
+      "38": "icons/dr_active_38.png"
+    },
+    "default_popup": "popup/index.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["engine/proxy.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/theme.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "world": "ISOLATED"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["oled/inject.js"],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "ISOLATED"
+    }
+  ],
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "commands": {
+    "toggle": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "__MSG_cmd_toggle__"
+    },
+    "addSite": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "__MSG_cmd_toggle_site__"
+    },
+    "toggleFloatingPanel": {
+      "description": "__MSG_cmd_floating_panel__"
+    }
+  }
+}

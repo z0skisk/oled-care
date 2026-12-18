@@ -1,0 +1,20 @@
+{
+  "name": "oled-care",
+  "version": "1.0.0",
+  "description": "Standalone OLED dark mode and screen care extension",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.mjs",
+    "sync-configs": "node scripts/sync-configs.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/chrome": "^0.0.314",
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.2"
+  }
+}
