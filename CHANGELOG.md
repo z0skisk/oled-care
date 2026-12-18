@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.0
+
+### Highlights
+- **Dedicated Settings view (`⚙`)**: Moved per-site mode (`Auto / Full / Deepen / Invert`), `Auto-enable on all sites`, `Schedule`, and JSON `Export / Import` backup into a clean in-panel Settings screen (available in both toolbar popup and floating panel), keeping the main view compact and uncluttered.
+- **Live language switcher (`Auto / English / Tiếng Việt`)**: Instantly switches UI language across the popup, floating panel, element picker, and cover boxes without restarting the browser.
+- **Bug fixes**:
+  - Fixed toolbar ON/OFF icon not switching due to relative icon paths in the background service worker, and kept icon state synced across tab reloads and switches.
+  - Fixed phantom box border on video player Play buttons (such as JW Player) caused by the slider-track CSS selector matching controlbars containing volume sliders.
+  - Fixed inline CSS variable `url(...)` background images (such as GitHub's Copilot banner) disappearing on page reload when external stylesheets loaded after inline styles.
+
 ## v1.1.2
 
 - **New original OLED care icons**: Replaced all legacy placeholder icons with custom true-black OLED Eclipse icons for ON and OFF toolbar states.
