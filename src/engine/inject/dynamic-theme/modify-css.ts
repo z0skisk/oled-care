@@ -230,11 +230,22 @@ function getModifiedSelectionStyle(theme: Theme) {
 }
 
 function getModifiedScrollbarStyle(theme: Theme) {
+    if (theme.scrollbarColor === 'hidden') {
+        return [
+            '* {',
+            '    scrollbar-width: none !important;',
+            '}',
+            '*::-webkit-scrollbar {',
+            '    display: none !important;',
+            '}',
+        ].join('\n');
+    }
+    const isThin = theme.scrollbarColor === 'thin';
     let colorTrack: string;
     let colorThumb: string;
-    if (theme.scrollbarColor === 'auto') {
-        colorTrack = modifyBackgroundColor({r: 241, g: 241, b: 241}, theme, false);
-        colorThumb = modifyBackgroundColor({r: 176, g: 176, b: 176}, theme, false);
+    if (theme.scrollbarColor === 'auto' || theme.scrollbarColor === 'dark' || isThin) {
+        colorTrack = theme.darkSchemeBackgroundColor || '#000000';
+        colorThumb = '#2c2c2c';
     } else {
         const rgb = parseColorWithCache(theme.scrollbarColor)!;
         const hsl = rgbToHSL(rgb);
@@ -243,9 +254,10 @@ function getModifiedScrollbarStyle(theme: Theme) {
         colorThumb = hslToString(hsl);
     }
     return [
-        `* {`,
-        `    scrollbar-color: ${colorThumb} ${colorTrack};`,
-        `}`,
+        '* {',
+        `    scrollbar-color: ${colorThumb} ${colorTrack} !important;`,
+        ...(isThin ? ['    scrollbar-width: thin !important;'] : []),
+        '}',
     ].join('\n');
 }
 

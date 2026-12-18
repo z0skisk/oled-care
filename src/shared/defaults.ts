@@ -9,6 +9,7 @@ export const DEFAULT_TEXT_COLOR = '#e8e6e3';
 
 export const DEFAULT_THEME: ThemeConfig = {
   style: 'oled',
+  scrollbar: 'dark',
   brightness: 100,
   contrast: 100,
   bgColor: '',
