@@ -94,6 +94,9 @@ async function getActiveTab(): Promise<chrome.tabs.Tab | null> {
   return tabs[0] ?? null;
 }
 
+const ICON_ON = {19: '/icons/icon-on-19.png', 38: '/icons/icon-on-38.png'};
+const ICON_OFF = {19: '/icons/icon-off-19.png', 38: '/icons/icon-off-38.png'};
+
 async function updateIcon(tab: chrome.tabs.Tab): Promise<void> {
   if (tab.id == null) {
     return;
@@ -101,10 +104,7 @@ async function updateIcon(tab: chrome.tabs.Tab): Promise<void> {
   try {
     const settings = await loadSettings();
     const active = isSiteEnabled(settings, extractHost(tab.url));
-    const path = active
-      ? {19: 'icons/icon-on-19.png', 38: 'icons/icon-on-38.png'}
-      : {19: 'icons/icon-off-19.png', 38: 'icons/icon-off-38.png'};
-    await chrome.action.setIcon({tabId: tab.id, path});
+    await chrome.action.setIcon({tabId: tab.id, path: active ? ICON_ON : ICON_OFF});
   } catch {
     // Ignore transient tab/action errors
   }
@@ -112,6 +112,10 @@ async function updateIcon(tab: chrome.tabs.Tab): Promise<void> {
 
 // Each frame re-requests its own config, so iframes keep their own fixes
 async function refreshAllTabs(): Promise<void> {
+  const settings = await loadSettings();
+  void chrome.action
+    .setIcon({path: isSiteEnabled(settings, null) ? ICON_ON : ICON_OFF})
+    .catch(() => undefined);
   const tabs = await chrome.tabs.query({});
   for (const tab of tabs) {
     void updateIcon(tab);
@@ -374,9 +378,14 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.status === 'loading') {
     void setDetectedDark(tabId, false);
   }
-  if (changeInfo.url) {
+  // Chrome resets per-tab action icons on reload/navigation, so re-apply on loading & complete
+  if (changeInfo.url || changeInfo.status === 'loading' || changeInfo.status === 'complete') {
     void updateIcon(tab);
   }
+});
+
+chrome.tabs.onActivated.addListener(({tabId}) => {
+  chrome.tabs.get(tabId).then((tab) => void updateIcon(tab), () => undefined);
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {

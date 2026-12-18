@@ -234,9 +234,6 @@ export class VariablesStore {
             const callbacks = new Set<() => void>();
 
             const addListener = (onTypeChange: (decs: ModifiedVarDeclaration[]) => void) => {
-                if (!rule.selectorText) {
-                    return;
-                }
                 const callback = () => {
                     const decs = getDeclarations();
                     onTypeChange(decs);

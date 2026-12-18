@@ -473,6 +473,10 @@ export function overrideInlineStyle(element: HTMLElement, theme: Theme, ignoreIn
             let generation = 0;
 
             function setProps(declarations: ModifiedVarDeclaration[]) {
+                if (!element.isConnected) {
+                    mod.onTypeChange.removeListeners();
+                    return;
+                }
                 const currentGen = ++generation;
                 prevDeclarations.forEach(({property}) => {
                     element.style.removeProperty(property);
@@ -480,8 +484,9 @@ export function overrideInlineStyle(element: HTMLElement, theme: Theme, ignoreIn
                 declarations.forEach(({property, value}) => {
                     if (value instanceof Promise) {
                         value.then((resolved) => {
-                            if (resolved && currentGen === generation) {
+                            if (resolved && currentGen === generation && element.isConnected) {
                                 element.style.setProperty(property, resolved);
+                                inlineStyleCache.set(element, getInlineStyleCacheKey(element, theme));
                             }
                         });
                     } else {
@@ -489,6 +494,7 @@ export function overrideInlineStyle(element: HTMLElement, theme: Theme, ignoreIn
                     }
                 });
                 prevDeclarations = declarations;
+                inlineStyleCache.set(element, getInlineStyleCacheKey(element, theme));
             }
 
             setProps(mod.declarations);

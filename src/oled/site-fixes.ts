@@ -56,8 +56,8 @@ function matchesHost(host: string, pattern: string): boolean {
 }
 
 // Slider tracks are often grey fills that "Greys -> black" erases; an outline keeps them visible without adding light
-// (Radix and similar: the track is the slider root's first child, next to the thumb)
-const SLIDER_TRACK_CSS = ':has(> * > [role="slider"], > [role="slider"]) > :first-child:not(:has([role="slider"])):not([role="slider"]) { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2) !important; }';
+// (Radix and similar: the track is the slider root's first child, next to the thumb — never a button or icon)
+const SLIDER_TRACK_CSS = ':has(> span > [role="slider"], > [role="slider"]) > :first-child:not(button):not([role="button"]):not(a):not(:has(svg)):not(:has([role="slider"])):not([role="slider"]) { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2) !important; }';
 
 export function siteFixCSS(host: string): string {
   return SITE_FIXES.filter((fix) =>
