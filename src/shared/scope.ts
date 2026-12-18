@@ -12,11 +12,20 @@ import type {
   DarkModeStyle,
   ExtensionSettings,
   OledChannel,
+  ScrollbarStyle,
   SiteDecision,
   SiteMode,
   ThemeConfig,
   UiLanguage,
 } from './types';
+
+const VALID_SCROLLBARS = new Set<ScrollbarStyle>(['native', 'dark', 'thin', 'hidden']);
+
+function normalizeScrollbar(raw: unknown): ScrollbarStyle | undefined {
+  return typeof raw === 'string' && VALID_SCROLLBARS.has(raw as ScrollbarStyle)
+    ? (raw as ScrollbarStyle)
+    : undefined;
+}
 
 function normalizeLanguage(raw: unknown): UiLanguage {
   return raw === 'en' || raw === 'vi' ? raw : 'auto';
@@ -91,6 +100,7 @@ function normalizeTheme(raw: unknown): ThemeConfig {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<ThemeConfig>;
   return {
     style: obj.style === 'default' ? 'default' : 'oled',
+    scrollbar: normalizeScrollbar(obj.scrollbar) ?? DEFAULT_THEME.scrollbar,
     brightness: clampThemeValue(obj.brightness, DEFAULT_THEME.brightness),
     contrast: clampThemeValue(obj.contrast, DEFAULT_THEME.contrast),
     bgColor: obj.bgColor === '' ? '' : (normalizeHexColor(obj.bgColor) ?? ''),
@@ -106,6 +116,10 @@ function normalizePartialTheme(raw: unknown): Partial<ThemeConfig> {
   const partial: Partial<ThemeConfig> = {};
   if (obj.style === 'oled' || obj.style === 'default') {
     partial.style = obj.style;
+  }
+  const scrollbar = normalizeScrollbar(obj.scrollbar);
+  if (scrollbar) {
+    partial.scrollbar = scrollbar;
   }
   if (typeof obj.brightness === 'number' && Number.isFinite(obj.brightness)) {
     partial.brightness = clampThemeValue(obj.brightness, DEFAULT_THEME.brightness);
@@ -202,6 +216,7 @@ export function resolveThemeForHost(
   theme: ThemeConfig;
   overrides: {
     style: boolean;
+    scrollbar: boolean;
     brightness: boolean;
     contrast: boolean;
     bgColor: boolean;
@@ -211,6 +226,7 @@ export function resolveThemeForHost(
   const site = host ? settings.siteThemes[host] : undefined;
   const overrides = {
     style: site?.style === 'oled' || site?.style === 'default',
+    scrollbar: normalizeScrollbar(site?.scrollbar) != null,
     brightness: typeof site?.brightness === 'number',
     contrast: typeof site?.contrast === 'number',
     bgColor: typeof site?.bgColor === 'string',
@@ -219,6 +235,7 @@ export function resolveThemeForHost(
   return {
     theme: {
       style: overrides.style ? site!.style! : settings.theme.style,
+      scrollbar: overrides.scrollbar ? site!.scrollbar! : settings.theme.scrollbar,
       brightness: overrides.brightness ? site!.brightness! : settings.theme.brightness,
       contrast: overrides.contrast ? site!.contrast! : settings.theme.contrast,
       bgColor: overrides.bgColor ? site!.bgColor! : settings.theme.bgColor,

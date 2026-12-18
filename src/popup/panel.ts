@@ -57,6 +57,7 @@ import type {
   LogoCoverSettings,
   OledChannel,
   PopupState,
+  ScrollbarStyle,
   SiteMode,
   ThemeConfig,
   UiLanguage,
@@ -107,6 +108,7 @@ interface UIState {
   stored: Record<string, unknown>;
   scope: 'all' | 'site' | null;
   view: 'main' | 'settings';
+  tab: 'theme' | 'tools';
   importOpen: boolean;
   importStatus: string;
 }
@@ -117,6 +119,7 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     stored: {},
     scope: null,
     view: 'main',
+    tab: 'theme',
     importOpen: false,
     importStatus: '',
   };
@@ -194,6 +197,7 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       settings.schedule.start !== DEFAULT_SCHEDULE.start ||
       settings.schedule.end !== DEFAULT_SCHEDULE.end ||
       settings.theme.style !== DEFAULT_THEME.style ||
+      settings.theme.scrollbar !== DEFAULT_THEME.scrollbar ||
       settings.theme.brightness !== DEFAULT_THEME.brightness ||
       settings.theme.contrast !== DEFAULT_THEME.contrast ||
       effectiveBgColor(settings.theme) !== defaultBgForStyle(settings.theme.style) ||
@@ -771,7 +775,32 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
         render();
       },
     });
-    siteGroup.append(siteBtn, scopeSwitch);
+    const rules = getRules();
+    const cover = getCover();
+    const itemCount = rules.length + cover.boxes.length;
+    const tabSwitch = switchPair({
+      leftLabel: t('section_theme', 'Theme'),
+      rightLabel:
+        host && itemCount > 0
+          ? `${t('section_tools', 'Tools')} (${itemCount})`
+          : t('section_tools', 'Tools'),
+      active: ui.tab === 'theme' ? 'left' : 'right',
+      className: 'switch--full',
+      onSelect: (side) => {
+        ui.tab = side === 'left' ? 'theme' : 'tools';
+        render();
+      },
+    });
+    siteGroup.append(siteBtn, scopeSwitch, tabSwitch);
+    if (ui.popup!.profile.length > 0) {
+      siteGroup.append(
+        el('div', 'hint', `${t('site_profile', 'Built-in profile')}: ${ui.popup!.profile.join(' · ')}`),
+      );
+    }
+    nodes.push(siteGroup);
+
+    if (ui.tab === 'theme') {
+    // 2b. Page engine (per-site) & Scrollbar
     if (host) {
       const currentMode = getSiteMode(settings, host);
       const modeBar = el('div', 'mode-bar');
@@ -794,18 +823,16 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
         });
         modeBar.append(btn);
       }
-      siteGroup.append(
-        withResetRow(modeBar, currentMode !== 'auto', () => {
-          void mutateSettings((s) => setSiteMode(s, host, 'auto'));
-        }),
+      nodes.push(
+        section(
+          t('site_mode_label', 'Page engine'),
+          withResetRow(modeBar, currentMode !== 'auto', () => {
+            void mutateSettings((s) => setSiteMode(s, host, 'auto'));
+          }),
+          el('div', 'hint', t('site_mode_hint', '')),
+        ),
       );
     }
-    if (ui.popup!.profile.length > 0) {
-      siteGroup.append(
-        el('div', 'hint', `${t('site_profile', 'Built-in profile')}: ${ui.popup!.profile.join(' · ')}`),
-      );
-    }
-    nodes.push(siteGroup);
 
     // 3. Theme
     const isOledStyle = resolvedTheme.theme.style === 'oled';
@@ -900,6 +927,33 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       ),
     );
 
+    const sbBar = el('div', 'mode-bar');
+    const sbOptions: Array<{id: ScrollbarStyle; label: string; title: string}> = [
+      {id: 'native', label: t('sb_native', 'Native'), title: t('sb_native_desc', 'Keep site/browser scrollbar')},
+      {id: 'dark', label: t('sb_dark', 'Dark'), title: t('sb_dark_desc', 'True-black OLED scrollbar')},
+      {id: 'thin', label: t('sb_thin', 'Thin'), title: t('sb_thin_desc', 'Thin OLED scrollbar')},
+      {id: 'hidden', label: t('sb_hidden', 'Hide'), title: t('sb_hidden_desc', 'Hide scrollbar (still scrollable)')},
+    ];
+    for (const opt of sbOptions) {
+      const btn = el(
+        'button',
+        opt.id === resolvedTheme.theme.scrollbar ? 'mode-bar__btn is-active' : 'mode-bar__btn',
+        opt.label,
+      );
+      btn.title = opt.title;
+      btn.addEventListener('click', () => setThemeField('scrollbar', opt.id));
+      sbBar.append(btn);
+    }
+    const canResetSb = isSiteScope
+      ? resolvedTheme.overrides.scrollbar
+      : resolvedTheme.theme.scrollbar !== DEFAULT_THEME.scrollbar;
+    nodes.push(
+      section(
+        t('scrollbar', 'Scrollbar'),
+        withResetRow(sbBar, canResetSb, () => resetSingleThemeField('scrollbar')),
+      ),
+    );
+
     // 4. Tone
     const floor = channelState(FLOOR_CHANNEL);
     const ceiling = channelState(CEILING_CHANNEL);
@@ -989,56 +1043,86 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
             void removeValue(DIM_VIDEO_KEY).then(() => !destroyed && render());
           },
         ),
-        sliderControl({
-          label: t('darkness', 'Darkness around video'),
-          value: lightsOffOpacity,
-          min: LIGHTS_OFF_OPACITY_MIN,
-          max: LIGHTS_OFF_OPACITY_MAX,
-          step: LIGHTS_OFF_OPACITY_STEP,
-          canReset: lightsOffOpacity !== LIGHTS_OFF_OPACITY_DEFAULT,
-          onChange: (v, commit) =>
-            live('lightsOff', commit, () => {
-              isSilentEditing = !commit;
-              ui.stored[LIGHTS_OFF_OPACITY_KEY] = v;
-              void setValue(LIGHTS_OFF_OPACITY_KEY, v).then(() => {
-                if (commit && !destroyed) {
-                  isSilentEditing = false;
-                  render();
-                }
-              });
-            }),
-          onReset: () => {
-            delete ui.stored[LIGHTS_OFF_OPACITY_KEY];
-            void removeValue(LIGHTS_OFF_OPACITY_KEY).then(() => !destroyed && render());
-          },
-        }),
       ),
     );
+    } else {
+      // Tools tab: 3 dedicated tool cards with descriptions + Darkness slider + Saved rules
+      const toolsOff = !host || !decision.siteEnabled;
+      const toolCard = (
+        label: string,
+        desc: string,
+        shortcut: string,
+        feature: string,
+        action: string,
+      ) => {
+        const btn = el('button', 'tool-card');
+        btn.disabled = toolsOff;
+        const head = el('div', 'tool-card__head');
+        head.append(el('span', 'tool-card__title', label), el('span', 'tool-card__kbd', shortcut));
+        btn.append(head, el('span', 'tool-card__desc', desc));
+        btn.addEventListener('click', () => {
+          void sendTabOledCommand(feature, action, undefined, true);
+        });
+        return btn;
+      };
 
-    // 6. Tools
-    const toolsOff = !host || !decision.siteEnabled;
-    const tool = (label: string, title: string, feature: string, action: string) => {
-      const btn = el('button', '', label);
-      btn.title = title;
-      btn.disabled = toolsOff;
-      btn.addEventListener('click', () => {
-        void sendTabOledCommand(feature, action, undefined, true);
-      });
-      return btn;
-    };
-    const actionRow = el('div', 'action-row');
-    actionRow.append(
-      tool(t('lights_off_short', 'Lights off'), 'Alt+Shift+Q', LIGHTS_OFF_FEATURE, 'toggle'),
-      tool(t('pick_element', 'Pick element'), 'Alt+Shift+W', ELEMENT_RULES_FEATURE, 'pick'),
-      tool(t('cover_box', 'Cover box'), 'Alt+Shift+E', LOGO_COVER_FEATURE, 'add'),
-    );
-    nodes.push(section(t('section_tools', 'Tools'), actionRow));
+      const toolList = el('div', 'tool-list');
+      toolList.append(
+        toolCard(
+          t('lights_off_short', 'Lights off'),
+          t('lights_off_guide', 'Dims everything around the playing video'),
+          'Alt+Shift+Q',
+          LIGHTS_OFF_FEATURE,
+          'toggle',
+        ),
+        toolCard(
+          t('pick_element', 'Pick element'),
+          t('pick_element_guide', 'Darken, invert, hide, or drag-move any element'),
+          'Alt+Shift+W',
+          ELEMENT_RULES_FEATURE,
+          'pick',
+        ),
+        toolCard(
+          t('cover_box', 'Cover box'),
+          t('cover_box_guide', 'Place black boxes over static logos or HUDs'),
+          'Alt+Shift+E',
+          LOGO_COVER_FEATURE,
+          'add',
+        ),
+      );
 
-    // 7. Saved on this site
-    const rules = getRules();
-    const cover = getCover();
-    const itemCount = rules.length + cover.boxes.length;
-    if (host && itemCount > 0) {
+      nodes.push(
+        section(
+          t('section_tools', 'Tools'),
+          toolList,
+          sliderControl({
+            label: t('darkness', 'Darkness around video'),
+            value: lightsOffOpacity,
+            min: LIGHTS_OFF_OPACITY_MIN,
+            max: LIGHTS_OFF_OPACITY_MAX,
+            step: LIGHTS_OFF_OPACITY_STEP,
+            canReset: lightsOffOpacity !== LIGHTS_OFF_OPACITY_DEFAULT,
+            onChange: (v, commit) =>
+              live('lightsOff', commit, () => {
+                isSilentEditing = !commit;
+                ui.stored[LIGHTS_OFF_OPACITY_KEY] = v;
+                void setValue(LIGHTS_OFF_OPACITY_KEY, v).then(() => {
+                  if (commit && !destroyed) {
+                    isSilentEditing = false;
+                    render();
+                  }
+                });
+              }),
+            onReset: () => {
+              delete ui.stored[LIGHTS_OFF_OPACITY_KEY];
+              void removeValue(LIGHTS_OFF_OPACITY_KEY).then(() => !destroyed && render());
+            },
+          }),
+        ),
+      );
+
+      // 7. Saved on this site
+      if (host && itemCount > 0) {
       const saved: HTMLElement[] = [];
       if (rules.length > 0) {
         const ul = el('ul', 'rule-list');
@@ -1095,6 +1179,7 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
         saved.push(boxRow);
       }
       nodes.push(section(`${t('section_saved', 'Saved on this site')} (${itemCount})`, ...saved));
+    }
     }
 
     // 8. Footer reset (global behaviour, schedule & backup live in Settings)

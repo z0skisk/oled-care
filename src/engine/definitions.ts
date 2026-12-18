@@ -104,7 +104,7 @@ export function toEngineTheme(tc: ThemeConfig, darkSite = false): Theme {
     darkSchemeTextColor: tc.textColor || DEFAULT_TEXT_COLOR,
     lightSchemeBackgroundColor: '#dcdad7',
     lightSchemeTextColor: '#181a1b',
-    scrollbarColor: tc.style === 'oled' ? 'auto' : '',
+    scrollbarColor: tc.scrollbar === 'native' ? '' : tc.scrollbar,
     selectionColor: 'auto',
     styleSystemControls: true,
     lightColorScheme: 'Default',

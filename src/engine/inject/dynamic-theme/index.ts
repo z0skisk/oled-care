@@ -832,6 +832,7 @@ export function createOrUpdateDynamicThemeInternal(themeConfig: Theme, dynamicTh
         'grayscale',
         'lightSchemeBackgroundColor',
         'lightSchemeTextColor',
+        'scrollbarColor',
         'sepia',
     ];
 
@@ -854,6 +855,7 @@ export function createOrUpdateDynamicThemeInternal(themeConfig: Theme, dynamicTh
         }
 
         if (onlyColorsChanged) {
+            const scrollbarChanged = theme.scrollbarColor !== prevTheme.scrollbarColor;
             const palette = getColorPalette();
             clearColorPalette();
             palette.background.forEach((color) => modifyBackgroundColor(color, theme!));
@@ -864,6 +866,14 @@ export function createOrUpdateDynamicThemeInternal(themeConfig: Theme, dynamicTh
             // The rebuild re-adds the load-time fallback ("html * { background: ... }"); drop it again once styles are in
             if (loadingStyles.size === 0) {
                 cleanFallbackStyle();
+            }
+            if (scrollbarChanged && document.documentElement) {
+                // Blink caches the root scrollbar layer until overflow nudges
+                const root = document.documentElement;
+                const prevOverflow = root.style.overflow;
+                root.style.overflow = 'hidden';
+                void root.offsetHeight;
+                root.style.overflow = prevOverflow;
             }
             updateRootVars();
             scheduleFullColorReRender();

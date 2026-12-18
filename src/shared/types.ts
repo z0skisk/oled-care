@@ -1,5 +1,7 @@
 export type DarkModeStyle = 'oled' | 'default';
 
+export type ScrollbarStyle = 'native' | 'dark' | 'thin' | 'hidden';
+
 export type SiteMode = 'auto' | 'full' | 'deepen' | 'invert';
 
 export type UiLanguage = 'auto' | 'en' | 'vi';
@@ -12,6 +14,7 @@ export interface ScheduleConfig {
 
 export interface ThemeConfig {
   style: DarkModeStyle;
+  scrollbar: ScrollbarStyle;
   brightness: number;
   contrast: number;
   bgColor: string;
@@ -47,7 +50,7 @@ export interface SiteDecision {
   siteMode: SiteMode;
 }
 
-export type ElementAction = 'darken' | 'invert' | 'hide';
+export type ElementAction = 'darken' | 'invert' | 'hide' | 'move';
 
 export interface ElementRule {
   selector: string;
@@ -55,6 +58,9 @@ export interface ElementRule {
   createdAt: number;
   /** Darken steps stacked on the element (darken: 1-3, invert: 0-3); the last step is black */
   level?: number;
+  /** Pixel translation offset for moved elements */
+  dx?: number;
+  dy?: number;
 }
 
 export interface SavedRect {
