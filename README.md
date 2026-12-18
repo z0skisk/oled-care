@@ -59,6 +59,21 @@ npm run build      # builds dist/chrome and dist/firefox
 npm run package    # builds and creates release zips in dist/
 ```
 
+## Performance
+
+OLED care uses a CSS dynamic stylesheet engine with bounded color/image caches and static CSS injection for element rules (`translate` on the GPU compositor) instead of per-element DOM recoloring loops.
+
+Measured in isolated headless Brave profiles (Windows 11, 3 sequential runs each, medians shown; confirmed `rgb(0, 0, 0)` root background):
+
+| Workload | Plain Brave | OLED care v1.3.0 | Overhead |
+|---|---:|---:|---:|
+| Simple article page — 1.5s idle task time | 28 ms | 28 ms | +0% |
+| 2,000-row live feed — 3s class churn + scroll | 1,830 ms | 1,941 ms | +6% |
+| 2,000-row live feed — worst frame gap | 7 ms | 7 ms | 0 ms |
+| 2,000-row live feed — renderer JS heap | 7.69 MB | 8.56 MB | +0.87 MB |
+
+*(Synthetic local fixtures; real-world results vary by site and hardware.)*
+
 ## Credits & Upstream Source
 
 - Dynamic Theme Engine (`src/engine/`) and site configuration files (`assets/config/dark-sites.config`, `dynamic-theme-fixes.config`, `detector-hints.config`) are adapted from [Dark Reader](https://github.com/darkreader/darkreader) (MIT License).
