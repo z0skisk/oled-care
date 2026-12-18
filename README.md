@@ -65,12 +65,13 @@ OLED care uses a CSS dynamic stylesheet engine with bounded color/image caches a
 
 Measured in isolated headless Brave profiles (Windows 11, 3 sequential runs each, medians shown; confirmed `rgb(0, 0, 0)` root background):
 
-| Workload | Plain Brave | OLED care v1.3.0 | Overhead |
+| Workload | Plain Brave | OLED care v1.3.0 | Per-element DOM recolor |
 |---|---:|---:|---:|
-| Simple article page — 1.5s idle task time | 28 ms | 28 ms | +0% |
-| 2,000-row live feed — 3s class churn + scroll | 1,830 ms | 1,941 ms | +6% |
-| 2,000-row live feed — worst frame gap | 7 ms | 7 ms | 0 ms |
-| 2,000-row live feed — renderer JS heap | 7.69 MB | 8.56 MB | +0.87 MB |
+| Simple article page — 1.5s idle task time | 28 ms | **28 ms** | 28 ms |
+| 2,000-row live feed — page load | 426 ms | **555 ms** | 678 ms |
+| 2,000-row live feed — 3s class churn + scroll | 1,830 ms | **1,941 ms** (+6%) | 2,999 ms (+64%) |
+| 2,000-row live feed — worst frame gap | 7 ms | **7 ms** | 14 ms |
+| 2,000-row live feed — renderer JS heap | 7.69 MB | **8.56 MB** | 24.90 MB |
 
 *(Synthetic local fixtures; real-world results vary by site and hardware.)*
 
