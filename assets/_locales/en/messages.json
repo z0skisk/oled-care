@@ -91,5 +91,13 @@
   "backup_apply": { "message": "Apply" },
   "backup_placeholder": { "message": "Paste backup JSON..." },
   "backup_ok": { "message": "Imported" },
-  "backup_invalid": { "message": "Invalid backup JSON" }
+  "backup_invalid": { "message": "Invalid backup JSON" },
+  "settings": { "message": "Settings" },
+  "back": { "message": "← Back" },
+  "language": { "message": "Language" },
+  "lang_auto": { "message": "Auto" },
+  "lang_en": { "message": "English" },
+  "lang_vi": { "message": "Tiếng Việt" },
+  "section_general": { "message": "General" },
+  "section_backup": { "message": "Backup" }
 }

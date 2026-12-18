@@ -15,7 +15,12 @@ import type {
   SiteDecision,
   SiteMode,
   ThemeConfig,
+  UiLanguage,
 } from './types';
+
+function normalizeLanguage(raw: unknown): UiLanguage {
+  return raw === 'en' || raw === 'vi' ? raw : 'auto';
+}
 
 export const NATIVE_COLOR_HOSTS = ['figma.com'] as const;
 
@@ -180,6 +185,7 @@ export function normalizeSettings(raw: unknown): ExtensionSettings {
       typeof obj.enableByDefault === 'boolean'
         ? obj.enableByDefault
         : DEFAULT_SETTINGS.enableByDefault,
+    language: normalizeLanguage(obj.language),
     disabledSites: normalizeHostList(obj.disabledSites),
     enabledSites: normalizeHostList(obj.enabledSites),
     siteModes,

@@ -628,4 +628,34 @@ input[type="range"]::-moz-range-thumb {
   font: 11px/1 ui-monospace, monospace;
   color-scheme: dark;
 }
+
+.header__icon {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.header__back {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.brand--sub {
+  margin-left: 4px;
+}
+
+.field-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.lang-bar {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+}
 `;

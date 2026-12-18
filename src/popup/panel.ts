@@ -23,7 +23,7 @@ import {
   THEME_STEP,
 } from '../shared/defaults';
 import {buildBackupPayload, parseBackupPayload} from '../shared/backup';
-import {t} from '../shared/i18n';
+import {setUiLanguage, t} from '../shared/i18n';
 import {DEFAULT_SCHEDULE} from '../shared/schedule';
 import {
   ceilingStrengthToPercent,
@@ -59,6 +59,7 @@ import type {
   PopupState,
   SiteMode,
   ThemeConfig,
+  UiLanguage,
 } from '../shared/types';
 import {BG_MESSAGE} from '../shared/types';
 import {normalizeRules, ruleLabel} from '../oled/element-rules';
@@ -105,6 +106,7 @@ interface UIState {
   popup: PopupState | null;
   stored: Record<string, unknown>;
   scope: 'all' | 'site' | null;
+  view: 'main' | 'settings';
   importOpen: boolean;
   importStatus: string;
 }
@@ -114,6 +116,7 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     popup: null,
     stored: {},
     scope: null,
+    view: 'main',
     importOpen: false,
     importStatus: '',
   };
@@ -420,6 +423,7 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     }
 
     const {settings, host, decision, detectedDark} = ui.popup;
+    setUiLanguage(settings.language);
     const scope = activeScope();
     const isSiteScope = scope === 'site' && host != null;
     const resolvedTheme = resolveThemeForHost(settings, isSiteScope ? host : null);
@@ -452,6 +456,254 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     if (isFloating) {
       header.title = 'Alt+Shift+R';
     }
+
+    if (ui.view === 'settings') {
+      const backBtn = el('button', 'header__back', t('back', '← Back'));
+      backBtn.addEventListener('click', () => {
+        ui.view = 'main';
+        ui.importOpen = false;
+        ui.importStatus = '';
+        render();
+      });
+      const title = el('span', 'brand brand--sub', t('settings', 'Settings'));
+      const interactive: HTMLElement[] = [backBtn];
+      header.append(backBtn, title);
+      if (isFloating) {
+        const closeBtn = el('button', 'header__close', '×');
+        closeBtn.title = `${t('close', 'Close')} (Esc)`;
+        closeBtn.addEventListener('click', () => options.onClose?.());
+        header.append(closeBtn);
+        interactive.push(closeBtn);
+        options.onDragHandle?.(header, interactive);
+      }
+      nodes.push(header);
+
+      // Per-site mode override (Auto / Full / Deepen / Invert)
+      if (host) {
+        const currentMode = getSiteMode(settings, host);
+        const modeBar = el('div', 'mode-bar');
+        const modes: Array<{id: SiteMode; label: string; title: string}> = [
+          {id: 'auto', label: t('site_mode_auto', 'Auto'), title: t('site_mode_auto_desc', 'Automatic light/dark handling')},
+          {id: 'full', label: t('site_mode_full', 'Full'), title: t('site_mode_full_desc', 'Force full dynamic recolor')},
+          {id: 'deepen', label: t('site_mode_deepen', 'Deepen'), title: t('site_mode_deepen_desc', 'Only deepen dark greys to #000')},
+          {id: 'invert', label: t('site_mode_invert', 'Invert'), title: t('invert_page_desc', 'Fast invert for canvas apps')},
+        ];
+        for (const m of modes) {
+          const btn = el(
+            'button',
+            m.id === currentMode ? 'mode-bar__btn is-active' : 'mode-bar__btn',
+            m.label,
+          );
+          btn.title = m.title;
+          btn.disabled = !decision.siteEnabled;
+          btn.addEventListener('click', () => {
+            void mutateSettings((s) => setSiteMode(s, host, m.id));
+          });
+          modeBar.append(btn);
+        }
+        nodes.push(
+          section(
+            `${t('this_site', 'This site')} · ${host}`,
+            withResetRow(modeBar, currentMode !== 'auto', () => {
+              void mutateSettings((s) => setSiteMode(s, host, 'auto'));
+            }),
+          ),
+        );
+      }
+
+      // General settings: Language, Auto-enable, Schedule
+      const langBar = el('div', 'lang-bar');
+      const langs: Array<{id: UiLanguage; label: string}> = [
+        {id: 'auto', label: t('lang_auto', 'Auto')},
+        {id: 'en', label: t('lang_en', 'English')},
+        {id: 'vi', label: t('lang_vi', 'Tiếng Việt')},
+      ];
+      for (const item of langs) {
+        const btn = el(
+          'button',
+          item.id === settings.language ? 'mode-bar__btn is-active' : 'mode-bar__btn',
+          item.label,
+        );
+        btn.addEventListener('click', () => {
+          void mutateSettings((s) => ({...s, language: item.id}));
+        });
+        langBar.append(btn);
+      }
+
+      const generalNodes: HTMLElement[] = [
+        el('div', 'field-label', t('language', 'Language')),
+        withResetRow(langBar, settings.language !== DEFAULT_SETTINGS.language, () => {
+          void mutateSettings((s) => ({...s, language: DEFAULT_SETTINGS.language}));
+        }),
+        withResetRow(
+          checkboxControl({
+            label: t('auto_enable_all', 'Auto-enable on all sites'),
+            title: t('auto_enable_all_desc', ''),
+            checked: settings.enableByDefault,
+            onChange: (checked) => {
+              void mutateSettings((s) => ({...s, enableByDefault: checked}));
+            },
+          }),
+          settings.enableByDefault !== DEFAULT_SETTINGS.enableByDefault,
+          () => {
+            void mutateSettings((s) => ({
+              ...s,
+              enableByDefault: DEFAULT_SETTINGS.enableByDefault,
+            }));
+          },
+        ),
+      ];
+
+      const scheduleChanged =
+        settings.schedule.enabled !== DEFAULT_SCHEDULE.enabled ||
+        settings.schedule.start !== DEFAULT_SCHEDULE.start ||
+        settings.schedule.end !== DEFAULT_SCHEDULE.end;
+      generalNodes.push(
+        withResetRow(
+          checkboxControl({
+            label: t('schedule_label', 'Schedule'),
+            title: t('schedule_desc', 'Only run during the selected hours'),
+            checked: settings.schedule.enabled,
+            onChange: (checked) => {
+              void mutateSettings((s) => ({
+                ...s,
+                schedule: {...s.schedule, enabled: checked},
+              }));
+            },
+          }),
+          scheduleChanged,
+          () => {
+            void mutateSettings((s) => ({...s, schedule: {...DEFAULT_SCHEDULE}}));
+          },
+        ),
+      );
+      if (settings.schedule.enabled) {
+        const schedRow = el('div', 'schedule-row');
+        const startInput = document.createElement('input');
+        startInput.type = 'time';
+        startInput.className = 'schedule-time';
+        startInput.value = settings.schedule.start;
+        startInput.addEventListener('change', () => {
+          if (startInput.value) {
+            void mutateSettings((s) => ({
+              ...s,
+              schedule: {...s.schedule, start: startInput.value},
+            }));
+          }
+        });
+        const endInput = document.createElement('input');
+        endInput.type = 'time';
+        endInput.className = 'schedule-time';
+        endInput.value = settings.schedule.end;
+        endInput.addEventListener('change', () => {
+          if (endInput.value) {
+            void mutateSettings((s) => ({
+              ...s,
+              schedule: {...s.schedule, end: endInput.value},
+            }));
+          }
+        });
+        schedRow.append(startInput, el('span', 'hint', '→'), endInput);
+        generalNodes.push(schedRow);
+      }
+      nodes.push(section(t('section_general', 'General'), ...generalNodes));
+
+      // Backup section: Export / Import JSON
+      const backupNodes: HTMLElement[] = [];
+      const backupRow = el('div', 'backup-row');
+      const exportBtn = el('button', 'footer-reset', t('backup_export', 'Export'));
+      exportBtn.addEventListener('click', () => {
+        if (!isContextValid()) {
+          return;
+        }
+        void chrome.storage.local.get(null).then((all) => {
+          const payload = buildBackupPayload(all as Record<string, unknown>);
+          const blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'oled-care-backup.json';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+      });
+      const importBtn = el('button', 'footer-reset', t('backup_import', 'Import'));
+      importBtn.addEventListener('click', () => {
+        ui.importOpen = !ui.importOpen;
+        ui.importStatus = '';
+        render();
+      });
+      backupRow.append(exportBtn, importBtn);
+      backupNodes.push(backupRow);
+
+      if (ui.importOpen) {
+        const box = el('div', 'import-box');
+        const textarea = document.createElement('textarea');
+        textarea.className = 'import-text';
+        textarea.rows = 3;
+        textarea.placeholder = t('backup_placeholder', 'Paste backup JSON...');
+        const actions = el('div', 'import-actions');
+        if (isFloating) {
+          const fileInput = document.createElement('input');
+          fileInput.type = 'file';
+          fileInput.accept = '.json,application/json';
+          fileInput.style.display = 'none';
+          fileInput.addEventListener('change', () => {
+            const file = fileInput.files?.[0];
+            if (!file) {
+              return;
+            }
+            void file.text().then((text) => {
+              textarea.value = text;
+            });
+          });
+          const fileBtn = el('button', 'btn-small', t('backup_file', 'File…'));
+          fileBtn.addEventListener('click', () => fileInput.click());
+          actions.append(fileInput, fileBtn);
+        }
+        const applyBtn = el('button', 'btn-small', t('backup_apply', 'Apply'));
+        applyBtn.addEventListener('click', () => {
+          const parsed = parseBackupPayload(textarea.value);
+          if (!parsed) {
+            ui.importStatus = t('backup_invalid', 'Invalid backup JSON');
+            render();
+            return;
+          }
+          const writeOled =
+            Object.keys(parsed.oled).length > 0 ? setValues(parsed.oled) : Promise.resolve();
+          void writeOled
+            .then(() => mutateSettings(() => parsed.settings, false))
+            .then(() => {
+              ui.importOpen = false;
+              ui.importStatus = t('backup_ok', 'Imported');
+              return load();
+            });
+        });
+        actions.append(applyBtn);
+        box.append(textarea, actions);
+        backupNodes.push(box);
+      }
+      if (ui.importStatus) {
+        backupNodes.push(el('div', 'hint', ui.importStatus));
+      }
+      nodes.push(section(t('section_backup', 'Backup'), ...backupNodes));
+
+      // Reset all defaults
+      const resetGroup = el('div', 'group');
+      const resetAllBtn = el('button', 'footer-reset', `↺ ${t('reset_all', 'Reset all to defaults')}`);
+      resetAllBtn.disabled = !hasAnyGlobalChange();
+      resetAllBtn.addEventListener('click', () => {
+        ui.scope = 'all';
+        void resetActiveScope();
+      });
+      resetGroup.append(resetAllBtn);
+      nodes.push(resetGroup);
+
+      options.container.replaceChildren(...nodes);
+      options.onRendered?.();
+      return;
+    }
+
     const globalSwitch = switchPair({
       leftLabel: t('on', 'On'),
       rightLabel: t('off', 'Off'),
@@ -464,6 +716,13 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       },
     });
     globalSwitch.title = 'Alt+Shift+D';
+
+    const settingsBtn = el('button', 'header__icon', '⚙');
+    settingsBtn.title = t('settings', 'Settings');
+    settingsBtn.addEventListener('click', () => {
+      ui.view = 'settings';
+      render();
+    });
 
     let rightBtn: HTMLButtonElement;
     if (isFloating) {
@@ -479,9 +738,9 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       });
     }
 
-    header.append(el('span', 'brand', 'OLED care'), globalSwitch, rightBtn);
+    header.append(el('span', 'brand', 'OLED care'), globalSwitch, settingsBtn, rightBtn);
     if (isFloating) {
-      options.onDragHandle?.(header, [globalSwitch, rightBtn]);
+      options.onDragHandle?.(header, [globalSwitch, settingsBtn, rightBtn]);
     }
     nodes.push(header);
 
@@ -778,32 +1037,7 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       tool(t('pick_element', 'Pick element'), 'Alt+Shift+W', ELEMENT_RULES_FEATURE, 'pick'),
       tool(t('cover_box', 'Cover box'), 'Alt+Shift+E', LOGO_COVER_FEATURE, 'add'),
     );
-    const toolNodes: HTMLElement[] = [actionRow];
-    if (host) {
-      const currentMode = getSiteMode(settings, host);
-      const modeBar = el('div', 'mode-bar');
-      const modes: Array<{id: SiteMode; label: string; title: string}> = [
-        {id: 'auto', label: t('site_mode_auto', 'Auto'), title: t('site_mode_auto_desc', 'Automatic light/dark handling')},
-        {id: 'full', label: t('site_mode_full', 'Full'), title: t('site_mode_full_desc', 'Force full dynamic recolor')},
-        {id: 'deepen', label: t('site_mode_deepen', 'Deepen'), title: t('site_mode_deepen_desc', 'Only deepen dark greys to #000')},
-        {id: 'invert', label: t('site_mode_invert', 'Invert'), title: t('invert_page_desc', 'Fast invert for canvas apps')},
-      ];
-      for (const m of modes) {
-        const btn = el('button', m.id === currentMode ? 'mode-bar__btn is-active' : 'mode-bar__btn', m.label);
-        btn.title = m.title;
-        btn.disabled = !decision.siteEnabled;
-        btn.addEventListener('click', () => {
-          void mutateSettings((s) => setSiteMode(s, host, m.id));
-        });
-        modeBar.append(btn);
-      }
-      toolNodes.push(
-        withResetRow(modeBar, currentMode !== 'auto', () => {
-          void mutateSettings((s) => setSiteMode(s, host, 'auto'));
-        }),
-      );
-    }
-    nodes.push(section(t('section_tools', 'Tools'), ...toolNodes));
+    nodes.push(section(t('section_tools', 'Tools'), actionRow));
 
     // 7. Saved on this site
     const rules = getRules();
@@ -868,79 +1102,8 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       nodes.push(section(`${t('section_saved', 'Saved on this site')} (${itemCount})`, ...saved));
     }
 
-    // 8. Global behaviour + reset
+    // 8. Footer reset (global behaviour, schedule & backup live in Settings)
     const footer = el('div', 'group');
-    footer.append(
-      withResetRow(
-        checkboxControl({
-          label: t('auto_enable_all', 'Auto-enable on all sites'),
-          title: t('auto_enable_all_desc', ''),
-          checked: settings.enableByDefault,
-          onChange: (checked) => {
-            void mutateSettings((s) => ({...s, enableByDefault: checked}));
-          },
-        }),
-        settings.enableByDefault !== DEFAULT_SETTINGS.enableByDefault,
-        () => {
-          void mutateSettings((s) => ({
-            ...s,
-            enableByDefault: DEFAULT_SETTINGS.enableByDefault,
-          }));
-        },
-      ),
-    );
-    const scheduleChanged =
-      settings.schedule.enabled !== DEFAULT_SCHEDULE.enabled ||
-      settings.schedule.start !== DEFAULT_SCHEDULE.start ||
-      settings.schedule.end !== DEFAULT_SCHEDULE.end;
-    footer.append(
-      withResetRow(
-        checkboxControl({
-          label: t('schedule_label', 'Schedule'),
-          title: t('schedule_desc', 'Only run during the selected hours'),
-          checked: settings.schedule.enabled,
-          onChange: (checked) => {
-            void mutateSettings((s) => ({
-              ...s,
-              schedule: {...s.schedule, enabled: checked},
-            }));
-          },
-        }),
-        scheduleChanged,
-        () => {
-          void mutateSettings((s) => ({...s, schedule: {...DEFAULT_SCHEDULE}}));
-        },
-      ),
-    );
-    if (settings.schedule.enabled) {
-      const schedRow = el('div', 'schedule-row');
-      const startInput = document.createElement('input');
-      startInput.type = 'time';
-      startInput.className = 'schedule-time';
-      startInput.value = settings.schedule.start;
-      startInput.addEventListener('change', () => {
-        if (startInput.value) {
-          void mutateSettings((s) => ({
-            ...s,
-            schedule: {...s.schedule, start: startInput.value},
-          }));
-        }
-      });
-      const endInput = document.createElement('input');
-      endInput.type = 'time';
-      endInput.className = 'schedule-time';
-      endInput.value = settings.schedule.end;
-      endInput.addEventListener('change', () => {
-        if (endInput.value) {
-          void mutateSettings((s) => ({
-            ...s,
-            schedule: {...s.schedule, end: endInput.value},
-          }));
-        }
-      });
-      schedRow.append(startInput, el('span', 'hint', '→'), endInput);
-      footer.append(schedRow);
-    }
     const footerBtn = el(
       'button',
       'footer-reset',
@@ -953,84 +1116,6 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       void resetActiveScope();
     });
     footer.append(footerBtn);
-
-    const backupRow = el('div', 'backup-row');
-    const exportBtn = el('button', 'footer-reset', t('backup_export', 'Export'));
-    exportBtn.addEventListener('click', () => {
-      if (!isContextValid()) {
-        return;
-      }
-      void chrome.storage.local.get(null).then((all) => {
-        const payload = buildBackupPayload(all as Record<string, unknown>);
-        const blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'oled-care-backup.json';
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      });
-    });
-    const importBtn = el('button', 'footer-reset', t('backup_import', 'Import'));
-    importBtn.addEventListener('click', () => {
-      ui.importOpen = !ui.importOpen;
-      ui.importStatus = '';
-      render();
-    });
-    backupRow.append(exportBtn, importBtn);
-    footer.append(backupRow);
-
-    if (ui.importOpen) {
-      const box = el('div', 'import-box');
-      const textarea = document.createElement('textarea');
-      textarea.className = 'import-text';
-      textarea.rows = 3;
-      textarea.placeholder = t('backup_placeholder', 'Paste backup JSON...');
-      const actions = el('div', 'import-actions');
-      if (isFloating) {
-        const fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.accept = '.json,application/json';
-        fileInput.style.display = 'none';
-        fileInput.addEventListener('change', () => {
-          const file = fileInput.files?.[0];
-          if (!file) {
-            return;
-          }
-          void file.text().then((text) => {
-            textarea.value = text;
-          });
-        });
-        const fileBtn = el('button', 'btn-small', t('backup_file', 'File…'));
-        fileBtn.addEventListener('click', () => fileInput.click());
-        actions.append(fileInput, fileBtn);
-      }
-      const applyBtn = el('button', 'btn-small', t('backup_apply', 'Apply'));
-      applyBtn.addEventListener('click', () => {
-        const parsed = parseBackupPayload(textarea.value);
-        if (!parsed) {
-          ui.importStatus = t('backup_invalid', 'Invalid backup JSON');
-          render();
-          return;
-        }
-        const writeOled =
-          Object.keys(parsed.oled).length > 0 ? setValues(parsed.oled) : Promise.resolve();
-        void writeOled
-          .then(() => mutateSettings(() => parsed.settings, false))
-          .then(() => {
-            ui.importOpen = false;
-            ui.importStatus = t('backup_ok', 'Imported');
-            return load();
-          });
-      });
-      actions.append(applyBtn);
-      box.append(textarea, actions);
-      footer.append(box);
-    }
-    if (ui.importStatus) {
-      footer.append(el('div', 'hint', ui.importStatus));
-    }
-
     nodes.push(footer);
     options.container.replaceChildren(...nodes);
     options.onRendered?.();
