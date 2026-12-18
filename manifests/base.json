@@ -20,6 +20,21 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://challenges.cloudflare.com/*",
+        "*://*.hcaptcha.com/*",
+        "*://www.google.com/recaptcha/*",
+        "*://www.recaptcha.net/*",
+        "*://*.arkoselabs.com/*",
+        "*://*.funcaptcha.com/*",
+        "*://*.captcha-delivery.com/*",
+        "*://*.perimeterx.net/*",
+        "*://*.px-cloud.net/*",
+        "*://*.geetest.com/*",
+        "*://*.friendlycaptcha.com/*",
+        "*://*.awswaf.com/*",
+        "*://*.mtcaptcha.com/*"
+      ],
       "js": ["engine/proxy.js"],
       "run_at": "document_start",
       "all_frames": true,
@@ -28,6 +43,21 @@
     },
     {
       "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://challenges.cloudflare.com/*",
+        "*://*.hcaptcha.com/*",
+        "*://www.google.com/recaptcha/*",
+        "*://www.recaptcha.net/*",
+        "*://*.arkoselabs.com/*",
+        "*://*.funcaptcha.com/*",
+        "*://*.captcha-delivery.com/*",
+        "*://*.perimeterx.net/*",
+        "*://*.px-cloud.net/*",
+        "*://*.geetest.com/*",
+        "*://*.friendlycaptcha.com/*",
+        "*://*.awswaf.com/*",
+        "*://*.mtcaptcha.com/*"
+      ],
       "js": ["content/theme.js"],
       "run_at": "document_start",
       "all_frames": true,
@@ -36,6 +66,21 @@
     },
     {
       "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://challenges.cloudflare.com/*",
+        "*://*.hcaptcha.com/*",
+        "*://www.google.com/recaptcha/*",
+        "*://www.recaptcha.net/*",
+        "*://*.arkoselabs.com/*",
+        "*://*.funcaptcha.com/*",
+        "*://*.captcha-delivery.com/*",
+        "*://*.perimeterx.net/*",
+        "*://*.px-cloud.net/*",
+        "*://*.geetest.com/*",
+        "*://*.friendlycaptcha.com/*",
+        "*://*.awswaf.com/*",
+        "*://*.mtcaptcha.com/*"
+      ],
       "js": ["oled/inject.js"],
       "run_at": "document_start",
       "all_frames": false,

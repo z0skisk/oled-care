@@ -76,6 +76,7 @@ export function computeTabConfig(params: {
     return {
       siteEnabled: false,
       applyEngine: false,
+      invertPage: false,
       runDetector: false,
       theme: {...params.settings.theme},
       fixes: null,
@@ -92,7 +93,9 @@ export function computeTabConfig(params: {
     style: theme.style,
   });
   const darkSite =
-    theme.style === 'oled' && (params.isInDarkSitesConfig || Boolean(params.detectedDark));
+    !decision.invertPage &&
+    theme.style === 'oled' &&
+    (params.isInDarkSitesConfig || Boolean(params.detectedDark));
   return {
     ...decision,
     runDetector: decision.runDetector && !darkSite,

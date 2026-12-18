@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   enableByDefault: true,
   disabledSites: [],
   enabledSites: [],
+  invertedSites: [],
   theme: {...DEFAULT_THEME},
   siteThemes: {},
 };

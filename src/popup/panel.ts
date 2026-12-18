@@ -22,6 +22,7 @@ import {
   THEME_MIN,
   THEME_STEP,
 } from '../shared/defaults';
+import {buildBackupPayload, parseBackupPayload} from '../shared/backup';
 import {t} from '../shared/i18n';
 import {
   ceilingStrengthToPercent,
@@ -34,6 +35,7 @@ import {
   resetThemeScope,
   resolveLevel,
   resolveThemeForHost,
+  setSiteInverted,
 } from '../shared/scope';
 import {
   elementRulesKey,
@@ -100,6 +102,8 @@ interface UIState {
   popup: PopupState | null;
   stored: Record<string, unknown>;
   scope: 'all' | 'site' | null;
+  importOpen: boolean;
+  importStatus: string;
 }
 
 export function mountControlPanel(options: ControlPanelOptions): ControlPanelHandle {
@@ -107,6 +111,8 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     popup: null,
     stored: {},
     scope: null,
+    importOpen: false,
+    importStatus: '',
   };
 
   let settingsMutationSeq = 0;
@@ -161,6 +167,9 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
     }
     const siteTheme = settings.siteThemes[host];
     if (siteTheme && Object.keys(siteTheme).length > 0) {
+      return true;
+    }
+    if (settings.invertedSites.includes(host)) {
       return true;
     }
     return Object.values(CHANNELS).some(
@@ -370,7 +379,7 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       const keys = Object.values(CHANNELS).map((ch) => siteChannelKey(ch, host));
       keys.forEach((k) => delete ui.stored[k]);
       await removeValues(keys);
-      await mutateSettings((s) => resetThemeScope(s, 'site', host));
+      await mutateSettings((s) => setSiteInverted(resetThemeScope(s, 'site', host), host, false));
       return;
     }
 
@@ -760,7 +769,28 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       tool(t('pick_element', 'Pick element'), 'Alt+Shift+W', ELEMENT_RULES_FEATURE, 'pick'),
       tool(t('cover_box', 'Cover box'), 'Alt+Shift+E', LOGO_COVER_FEATURE, 'add'),
     );
-    nodes.push(section(t('section_tools', 'Tools'), actionRow));
+    const toolNodes: HTMLElement[] = [actionRow];
+    if (host) {
+      const inverted = settings.invertedSites.includes(host);
+      toolNodes.push(
+        withResetRow(
+          checkboxControl({
+            label: t('invert_page', 'Invert page (canvas)'),
+            title: t('invert_page_desc', 'Fast invert mode for canvas apps (Docs, Figma, PDFs)'),
+            checked: inverted,
+            disabled: !decision.siteEnabled,
+            onChange: (checked) => {
+              void mutateSettings((s) => setSiteInverted(s, host, checked));
+            },
+          }),
+          inverted,
+          () => {
+            void mutateSettings((s) => setSiteInverted(s, host, false));
+          },
+        ),
+      );
+    }
+    nodes.push(section(t('section_tools', 'Tools'), ...toolNodes));
 
     // 7. Saved on this site
     const rules = getRules();
@@ -858,6 +888,84 @@ export function mountControlPanel(options: ControlPanelOptions): ControlPanelHan
       void resetActiveScope();
     });
     footer.append(footerBtn);
+
+    const backupRow = el('div', 'backup-row');
+    const exportBtn = el('button', 'footer-reset', t('backup_export', 'Export'));
+    exportBtn.addEventListener('click', () => {
+      if (!isContextValid()) {
+        return;
+      }
+      void chrome.storage.local.get(null).then((all) => {
+        const payload = buildBackupPayload(all as Record<string, unknown>);
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'oled-care-backup.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    });
+    const importBtn = el('button', 'footer-reset', t('backup_import', 'Import'));
+    importBtn.addEventListener('click', () => {
+      ui.importOpen = !ui.importOpen;
+      ui.importStatus = '';
+      render();
+    });
+    backupRow.append(exportBtn, importBtn);
+    footer.append(backupRow);
+
+    if (ui.importOpen) {
+      const box = el('div', 'import-box');
+      const textarea = document.createElement('textarea');
+      textarea.className = 'import-text';
+      textarea.rows = 3;
+      textarea.placeholder = t('backup_placeholder', 'Paste backup JSON...');
+      const actions = el('div', 'import-actions');
+      if (isFloating) {
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = '.json,application/json';
+        fileInput.style.display = 'none';
+        fileInput.addEventListener('change', () => {
+          const file = fileInput.files?.[0];
+          if (!file) {
+            return;
+          }
+          void file.text().then((text) => {
+            textarea.value = text;
+          });
+        });
+        const fileBtn = el('button', 'btn-small', t('backup_file', 'File…'));
+        fileBtn.addEventListener('click', () => fileInput.click());
+        actions.append(fileInput, fileBtn);
+      }
+      const applyBtn = el('button', 'btn-small', t('backup_apply', 'Apply'));
+      applyBtn.addEventListener('click', () => {
+        const parsed = parseBackupPayload(textarea.value);
+        if (!parsed) {
+          ui.importStatus = t('backup_invalid', 'Invalid backup JSON');
+          render();
+          return;
+        }
+        const writeOled =
+          Object.keys(parsed.oled).length > 0 ? setValues(parsed.oled) : Promise.resolve();
+        void writeOled
+          .then(() => mutateSettings(() => parsed.settings, false))
+          .then(() => {
+            ui.importOpen = false;
+            ui.importStatus = t('backup_ok', 'Imported');
+            return load();
+          });
+      });
+      actions.append(applyBtn);
+      box.append(textarea, actions);
+      footer.append(box);
+    }
+    if (ui.importStatus) {
+      footer.append(el('div', 'hint', ui.importStatus));
+    }
+
     nodes.push(footer);
     options.container.replaceChildren(...nodes);
     options.onRendered?.();

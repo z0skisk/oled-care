@@ -24,6 +24,18 @@ if (entries.length === 0) {
 
 await fs.mkdir(tmpDir, {recursive: true});
 
+const DEFINES = {
+  __CHROMIUM_MV3__: 'true',
+  __CHROMIUM_MV2__: 'false',
+  __FIREFOX_MV2__: 'false',
+  __DEBUG__: 'false',
+  __LOG__: 'false',
+  __PLUS__: 'false',
+  __TEST__: 'true',
+  __THUNDERBIRD__: 'false',
+  __WATCH__: 'false',
+};
+
 const outFiles = [];
 for (const file of entries) {
   const out = path.join(tmpDir, file.replace(/\.ts$/, '.mjs'));
@@ -34,6 +46,7 @@ for (const file of entries) {
     format: 'esm',
     platform: 'node',
     target: ['node20'],
+    define: DEFINES,
     logLevel: 'silent',
   });
   outFiles.push(out);

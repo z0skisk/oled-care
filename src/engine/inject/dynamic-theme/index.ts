@@ -867,6 +867,7 @@ export function createOrUpdateDynamicThemeInternal(themeConfig: Theme, dynamicTh
             }
             updateRootVars();
             scheduleFullColorReRender();
+            prevTheme = theme;
             return;
         }
 

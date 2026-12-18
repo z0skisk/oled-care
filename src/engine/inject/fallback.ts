@@ -1,9 +1,11 @@
 import {wasEnabledForHost} from './cache';
 
+const prevEnabled = wasEnabledForHost();
+
 if (
   document.documentElement instanceof HTMLHtmlElement &&
-  matchMedia('(prefers-color-scheme: dark)').matches &&
-  wasEnabledForHost() !== false &&
+  (prevEnabled === true ||
+    (prevEnabled !== false && matchMedia('(prefers-color-scheme: dark)').matches)) &&
   !document.querySelector('.darkreader--fallback') &&
   !document.querySelector('.darkreader')
 ) {

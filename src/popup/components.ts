@@ -139,6 +139,7 @@ export function checkboxControl(options: {
   label: string;
   title?: string;
   checked: boolean;
+  disabled?: boolean;
   isSiteOverride?: boolean;
   onChange(checked: boolean): void;
 }): HTMLButtonElement {
@@ -147,6 +148,9 @@ export function checkboxControl(options: {
     `toggle-row ${options.checked ? 'toggle-row--on' : 'toggle-row--off'}`,
   );
   btn.setAttribute('aria-pressed', String(options.checked));
+  if (options.disabled) {
+    btn.disabled = true;
+  }
   if (options.title) {
     btn.title = options.title;
   }
