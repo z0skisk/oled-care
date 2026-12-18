@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.2
+
+- **New original OLED care icons**: Replaced all legacy placeholder icons with custom true-black OLED Eclipse icons for ON and OFF toolbar states.
+- **Fix missing background images in inline CSS variables**: Resolved async `url(...)` values inside inline `--*` CSS custom properties (such as GitHub's Copilot banner dot pattern) instead of dropping them.
+- **Fix phantom borders on dark-site buttons & video players**: Skipped injecting default light-mode `button`/`input` border & background overrides on already-dark sites (`darkSite` mode).
+
 ## v1.1.1
 
 - **Preserve chromatic dark glows on already-dark sites**: Refined `darkSite` background detection to separate neutral greys (`chroma < 0.04`) and cool slate/navy bases (`hue 190°–250°`, `chroma < 0.12`) from chromatic dark accents (green, purple, crimson, amber), keeping colored dark effects such as GitHub's green Copilot banner glow intact while still snapping dark grey/slate backgrounds to `#000000`.

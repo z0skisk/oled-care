@@ -102,8 +102,8 @@ async function updateIcon(tab: chrome.tabs.Tab): Promise<void> {
     const settings = await loadSettings();
     const active = isSiteEnabled(settings, extractHost(tab.url));
     const path = active
-      ? {19: 'icons/dr_active_19.png', 38: 'icons/dr_active_38.png'}
-      : {19: 'icons/dr_active_light_19.png', 38: 'icons/dr_active_light_38.png'};
+      ? {19: 'icons/icon-on-19.png', 38: 'icons/icon-on-38.png'}
+      : {19: 'icons/icon-off-19.png', 38: 'icons/icon-off-38.png'};
     await chrome.action.setIcon({tabId: tab.id, path});
   } catch {
     // Ignore transient tab/action errors

@@ -470,13 +470,21 @@ export function overrideInlineStyle(element: HTMLElement, theme: Theme, ignoreIn
 
         function setVarDeclaration(mod: ReturnType<CSSVariableModifier>) {
             let prevDeclarations: ModifiedVarDeclaration[] = [];
+            let generation = 0;
 
             function setProps(declarations: ModifiedVarDeclaration[]) {
+                const currentGen = ++generation;
                 prevDeclarations.forEach(({property}) => {
                     element.style.removeProperty(property);
                 });
                 declarations.forEach(({property, value}) => {
-                    if (!(value instanceof Promise)) {
+                    if (value instanceof Promise) {
+                        value.then((resolved) => {
+                            if (resolved && currentGen === generation) {
+                                element.style.setProperty(property, resolved);
+                            }
+                        });
+                    } else {
                         element.style.setProperty(property, value);
                     }
                 });
