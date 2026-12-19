@@ -597,7 +597,7 @@ export function overrideInlineStyle(element: HTMLElement, theme: Theme, ignoreIn
     // We can catch some link elements here, that are from `<link rel="mask-icon" color="#000000">`.
     // It's valid HTML code according to the specs, https://html.spec.whatwg.org/#attr-link-color
     // We don't want to touch such links, as it cause weird browser behavior (silent DOMException).
-    if (element.hasAttribute('color') && (element as HTMLLinkElement).rel !== 'mask-icon') {
+    if (!theme.darkSite && element.hasAttribute('color') && (element as HTMLLinkElement).rel !== 'mask-icon') {
         const attrValue = element.getAttribute('color')!;
         let value = attrValue;
         if (value.match(/^[0-9a-f]{3}$/i) || value.match(/^[0-9a-f]{6}$/i)) {
@@ -609,7 +609,9 @@ export function overrideInlineStyle(element: HTMLElement, theme: Theme, ignoreIn
         overrideValue('color', '', 'color', 'color', attrValue, value);
     }
 
-    if (isSVGElement) {
+    // On already-dark sites, promoting 0-specificity HTML fill/stroke attributes (e.g. <svg fill="#000000">)
+    // to !important overrides the site's own dark-mode CSS icon colors and turns white icons black.
+    if (isSVGElement && !theme.darkSite) {
         if (element.hasAttribute('fill')) {
             const value = element.getAttribute('fill')!;
             if (value !== 'none' && value !== 'currentColor') {
@@ -661,7 +663,7 @@ export function overrideInlineStyle(element: HTMLElement, theme: Theme, ignoreIn
         }
     }
 
-    if (element.hasAttribute('stroke')) {
+    if (!theme.darkSite && element.hasAttribute('stroke')) {
         const value = element.getAttribute('stroke')!;
         const cssProp = element instanceof SVGLineElement || element instanceof SVGTextElement ? 'border-color' : 'color';
         overrideValue('stroke', '', 'stroke', cssProp, value, value);

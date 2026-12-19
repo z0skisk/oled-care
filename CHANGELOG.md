@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.1
+
+- **Fix disappearing SVG icons on already-dark sites (e.g. Google Drive)**: Stopped promoting 0-specificity HTML presentation attributes (`fill`, `stroke`, `color`) to `!important` in `darkSite` mode, preventing dark-mode CSS icon colors from being overwritten back to black.
+
 ## v1.3.0
 
 ### Highlights
