@@ -8,6 +8,27 @@ Dark Reader's Dynamic Theme Engine is great at turning light pages dark, but its
 
 **OLED care** extracts only the Dynamic Theme Engine and site-fix configs into a minimal, standalone, zero-runtime-dependency extension (~360 KB) built specifically for OLED screens.
 
+## Screenshots
+
+### Already-dark sites deepened to `#000000`
+
+| Site | Before | After |
+|---|---|---|
+| **YouTube** | ![YouTube before](docs/screenshots/youtube-before.jpg) | ![YouTube after](docs/screenshots/youtube-after.jpg) |
+| **Reddit** | ![Reddit before](docs/screenshots/reddit-before.jpg) | ![Reddit after](docs/screenshots/reddit-after.jpg) |
+
+### Light sites converted to `#000000`
+
+| Site | Before | After |
+|---|---|---|
+| **Tinhte** | ![Tinhte before](docs/screenshots/tinhte-before.jpg) | ![Tinhte after](docs/screenshots/tinhte-after.jpg) |
+
+### Wikipedia (Light vs OLED care vs `Greys → black` 20%)
+
+| Before | After (OLED care) | After (`Greys → black` 20%) |
+|---|---|---|
+| ![Wikipedia before](docs/screenshots/wikipedia-before.jpg) | ![Wikipedia after](docs/screenshots/wikipedia-after.jpg) | ![Wikipedia after with Greys to black 20%](docs/screenshots/wikipedia-after-grey20.jpg) |
+
 ## Core Features
 
 - **True-black OLED engine**: Converts light pages to pure `#000000` with subtle neutral borders (`#000000` borders stay black, so there are no phantom wireframe boxes around buttons or video players), protects e-commerce photos using `mix-blend-mode: multiply/darken`, and resolves async `url(...)` background images inside inline CSS variables.
