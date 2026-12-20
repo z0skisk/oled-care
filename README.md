@@ -2,6 +2,8 @@
 
 A lightweight Manifest V3 browser extension for true-black (`#000000`) OLED dark mode, burn-in protection, and quick page layout tools on Chromium browsers (Brave, Chrome, Edge) and Firefox.
 
+Write-up: [Why I Built OLED care](https://zoskisk.com/blogs/en/building-oled-care) ([Tiếng Việt](https://zoskisk.com/blogs/vi/building-oled-care)) | [Project showcase](https://zoskisk.com/projects#oled-care)
+
 ## Why this repo
 
 Dark Reader's Dynamic Theme Engine is great at turning light pages dark, but its full extension carries extra UI layers unnecessary for OLED displays, leaves dark greys (`#181a1b`–`#666666`) lit on OLED panels, and inverts black borders into bright grey frames.
