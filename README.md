@@ -10,24 +10,40 @@ Dark Reader's Dynamic Theme Engine is great at turning light pages dark, but its
 
 ## Screenshots
 
-### Already-dark sites deepened to `#000000`
+### YouTube (already-dark site deepened to `#000000`)
 
-| Site | Before | After |
-|---|---|---|
-| **YouTube** | ![YouTube before](docs/screenshots/youtube-before.jpg) | ![YouTube after](docs/screenshots/youtube-after.jpg) |
-| **Reddit** | ![Reddit before](docs/screenshots/reddit-before.jpg) | ![Reddit after](docs/screenshots/reddit-after.jpg) |
+**Before**
+![YouTube before](docs/screenshots/youtube-before.jpg)
 
-### Light sites converted to `#000000`
+**After**
+![YouTube after](docs/screenshots/youtube-after.jpg)
 
-| Site | Before | After |
-|---|---|---|
-| **Tinhte** | ![Tinhte before](docs/screenshots/tinhte-before.jpg) | ![Tinhte after](docs/screenshots/tinhte-after.jpg) |
+### Reddit (already-dark site deepened to `#000000`)
 
-### Wikipedia (Light vs OLED care vs `Greys → black` 20%)
+**Before**
+![Reddit before](docs/screenshots/reddit-before.jpg)
 
-| Before | After (OLED care) | After (`Greys → black` 20%) |
-|---|---|---|
-| ![Wikipedia before](docs/screenshots/wikipedia-before.jpg) | ![Wikipedia after](docs/screenshots/wikipedia-after.jpg) | ![Wikipedia after with Greys to black 20%](docs/screenshots/wikipedia-after-grey20.jpg) |
+**After**
+![Reddit after](docs/screenshots/reddit-after.jpg)
+
+### Tinhte (light site converted to `#000000`)
+
+**Before**
+![Tinhte before](docs/screenshots/tinhte-before.jpg)
+
+**After**
+![Tinhte after](docs/screenshots/tinhte-after.jpg)
+
+### Wikipedia (light vs OLED care vs `Greys → black` 20%)
+
+**Before**
+![Wikipedia before](docs/screenshots/wikipedia-before.jpg)
+
+**After (OLED care)**
+![Wikipedia after](docs/screenshots/wikipedia-after.jpg)
+
+**After (`Greys → black` 20%)**
+![Wikipedia after with Greys to black 20%](docs/screenshots/wikipedia-after-grey20.jpg)
 
 ## Core Features
 
